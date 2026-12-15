@@ -3272,43 +3272,43 @@
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "Install the bundled CLI to run macnitor from any Terminal. It remains read-only and uses the rules enabled above."
+            "value": "Install the bundled CLI to run macnitor from any Terminal. It remains read-only and uses your enabled alert rules."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Instala la CLI incluida para ejecutar macnitor desde cualquier Terminal. Sigue siendo de solo lectura y usa las reglas activadas arriba."
+            "value": "Instala la CLI incluida para ejecutar macnitor desde cualquier Terminal. Sigue siendo de solo lectura y usa tus reglas de alerta activadas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Installez la CLI incluse pour exécuter macnitor depuis n’importe quel Terminal. Elle reste en lecture seule et utilise les règles activées ci-dessus."
+            "value": "Installez la CLI incluse pour exécuter macnitor depuis n’importe quel Terminal. Elle reste en lecture seule et utilise vos règles d’alerte activées."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Instale a CLI incluída para executar macnitor em qualquer Terminal. Ela continua somente leitura e usa as regras ativadas acima."
+            "value": "Instale a CLI incluída para executar macnitor em qualquer Terminal. Ela continua somente leitura e usa suas regras de alerta ativadas."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Установите встроенный CLI, чтобы запускать macnitor из любого Терминала. CLI работает только для чтения и использует включённые выше правила."
+            "value": "Установите встроенную CLI, чтобы запускать macnitor из любого Терминала. Она работает только для чтения и использует включённые правила оповещений."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Birlikte gelen CLI’ı yükleyerek macnitor komutunu her Terminal penceresinde çalıştırın. CLI yalnızca okur ve yukarıda etkinleştirilen kuralları kullanır."
+            "value": "Birlikte gelen CLI’ı yükleyerek macnitor komutunu her Terminal penceresinde çalıştırın. CLI yalnızca okur ve etkin uyarı kurallarınızı kullanır."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "安装后即可在任意终端里运行 macnitor。它只读，用的也是上面启用的那些规则。"
+            "value": "安装后即可在任意终端里运行 macnitor。它只读，并使用已启用的提醒规则。"
           }
         }
       }
@@ -17031,51 +17031,75 @@
         }
       }
     },
-    "settings.tab.menuBar": {
+    "settings.tab.modules": {
       "extractionState": "extracted_with_value",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "Menu Bar"
+            "value": "Modules"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Barra de menús"
+            "value": "Módulos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Barre des menus"
+            "value": "Modules"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Barra de Menus"
+            "value": "Módulos"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Строка меню"
+            "value": "Модули"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Menü Çubuğu"
+            "value": "Modüller"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "菜单栏"
+            "value": "模块"
           }
         }
+      }
+    },
+    "settings.tab.privacy": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": { "stringUnit": { "state": "new", "value": "Privacy" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Privacidad" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Confidentialité" } },
+        "pt-BR": { "stringUnit": { "state": "translated", "value": "Privacidade" } },
+        "ru": { "stringUnit": { "state": "translated", "value": "Конфиденциальность" } },
+        "tr": { "stringUnit": { "state": "translated", "value": "Gizlilik" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "隐私" } }
+      }
+    },
+    "settings.tab.advanced": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": { "stringUnit": { "state": "new", "value": "Advanced" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Avanzado" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Avancé" } },
+        "pt-BR": { "stringUnit": { "state": "translated", "value": "Avançado" } },
+        "ru": { "stringUnit": { "state": "translated", "value": "Дополнительно" } },
+        "tr": { "stringUnit": { "state": "translated", "value": "Gelişmiş" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "高级" } }
       }
     },
     "Show module icons": {

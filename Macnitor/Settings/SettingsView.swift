@@ -7,8 +7,6 @@ struct GeneralSettingsTab: View {
     @Bindable var model: AppModel
     @State private var launchAtLogin = LoginItem.isEnabled
     @State private var selectedLanguage = AppLanguage.selected()
-    @State private var showUninstallConfirmation = false
-    @State private var uninstallFailed = false
     @State private var relaunchFailed = false
 
     var body: some View {
@@ -50,6 +48,89 @@ struct GeneralSettingsTab: View {
             }
 
             Section {
+                LabeledContent("Version", value: Self.versionString)
+                Toggle(isOn: $model.automaticUpdateChecks) {
+                    Text("Check for updates automatically")
+                    Text("Asks whether a newer version exists. Nothing about you or your Mac is sent.")
+                }
+                Button("Check for Updates…") {
+                    model.onCheckForUpdates?()
+                }
+            } header: {
+                Text("Updates")
+            } footer: {
+                Text("An update is never downloaded or installed on its own, and nothing that fails its signature check is installed at all. With automatic checks off, Macnitor reaches the network only when you press the button.")
+            }
+
+        }
+        .formStyle(.grouped)
+        // The toggle can be flipped elsewhere (onboarding); re-read on every appearance.
+        .onAppear {
+            launchAtLogin = LoginItem.isEnabled
+            selectedLanguage = AppLanguage.selected()
+        }
+        .alert(
+            Text("Macnitor could not relaunch."),
+            isPresented: $relaunchFailed
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Quit and reopen Macnitor to apply the selected language.")
+        }
+    }
+
+    private static var versionString: String {
+        let bundle = Bundle.main
+        let short = bundle.object(
+            forInfoDictionaryKey: "CFBundleShortVersionString"
+        ) as? String ?? "–"
+        let build = bundle.object(
+            forInfoDictionaryKey: "CFBundleVersion"
+        ) as? String ?? "–"
+        return "\(short) (\(build))"
+    }
+}
+
+struct PrivacySettingsTab: View {
+    @Bindable var model: AppModel
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent {
+                    Button("Open") { model.onOpenAttentionLog?() }
+                } label: {
+                    Text("Attention Log")
+                    Text("What needed attention and when, kept on this Mac")
+                }
+                LabeledContent {
+                    Button("Open…") { model.onOpenDiagnostics?() }
+                } label: {
+                    Text("Diagnostics")
+                    Text("Preview and save a support file, with identifiers removed")
+                }
+            } header: {
+                Text("On This Mac")
+            } footer: {
+                Label("Your readings never leave this Mac. Macnitor has no telemetry.",
+                      systemImage: "lock.shield")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+struct AdvancedSettingsTab: View {
+    @Bindable var model: AppModel
+    @State private var cliInstallation = CLIInstaller.installationState()
+    @State private var cliInstallationFailed = false
+    @State private var showsCLICommands = false
+    @State private var showUninstallConfirmation = false
+    @State private var uninstallFailed = false
+
+    var body: some View {
+        Form {
+            Section {
                 Toggle(
                     "Ease off when on battery or hot",
                     isOn: $model.adaptMonitoringToEnergyState
@@ -72,38 +153,65 @@ struct GeneralSettingsTab: View {
             }
 
             Section {
-                LabeledContent("Version", value: Self.versionString)
-                Toggle(isOn: $model.automaticUpdateChecks) {
-                    Text("Check for updates automatically")
-                    Text("Asks whether a newer version exists. Nothing about you or your Mac is sent.")
+                VStack(alignment: .leading, spacing: ExperienceSpacing.small) {
+                    Text(
+                        String(
+                            localized: "alerts.cli.description",
+                            defaultValue: "Install the bundled CLI to run macnitor from any Terminal. It remains read-only and uses the rules enabled above."
+                        )
+                    )
+                    cliInstallationControl
+                    if cliInstallationFailed {
+                        Label(
+                            String(
+                                localized: "alerts.cli.failed",
+                                defaultValue: "Installation was cancelled or failed. Nothing changed."
+                            ),
+                            systemImage: "xmark.circle"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                    }
+                    DisclosureGroup(isExpanded: $showsCLICommands) {
+                        Text(
+                            verbatim: """
+                            macnitor check
+                            macnitor check --json
+                            macnitor snapshot --json
+                            macnitor alerts watch --json
+                            macnitor alerts watch --json --heartbeat 60
+                            macnitor doctor --json
+                            """
+                        )
+                        .font(.system(.caption, design: .monospaced))
+                        .textSelection(.enabled)
+                        .padding(.top, ExperienceSpacing.xSmall)
+                    } label: {
+                        Text(
+                            String(
+                                localized: "alerts.cli.commands",
+                                defaultValue: "Available commands"
+                            )
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
                 }
-                Button("Check for Updates…") {
-                    model.onCheckForUpdates?()
-                }
+                .padding(.vertical, ExperienceSpacing.xSmall)
             } header: {
-                Text("Updates")
+                Text(
+                    String(
+                        localized: "alerts.cli.title",
+                        defaultValue: "Command Line Access"
+                    )
+                )
             } footer: {
-                Text("An update is never downloaded or installed on its own, and nothing that fails its signature check is installed at all. With automatic checks off, Macnitor reaches the network only when you press the button.")
-            }
-
-            Section {
-                LabeledContent {
-                    Button("Open") { model.onOpenAttentionLog?() }
-                } label: {
-                    Text("Attention Log")
-                    Text("What needed attention and when, kept on this Mac")
-                }
-                LabeledContent {
-                    Button("Open…") { model.onOpenDiagnostics?() }
-                } label: {
-                    Text("Diagnostics")
-                    Text("Preview and save a support file, with identifiers removed")
-                }
-            } header: {
-                Text("Privacy")
-            } footer: {
-                Label("Your readings never leave this Mac. Macnitor has no telemetry.",
-                      systemImage: "lock.shield")
+                Text(
+                    String(
+                        localized: "alerts.cli.footer",
+                        defaultValue: "Installation creates a link at /usr/local/bin/macnitor. macOS may ask for administrator permission."
+                    )
+                )
             }
 
             Section {
@@ -120,10 +228,8 @@ struct GeneralSettingsTab: View {
             }
         }
         .formStyle(.grouped)
-        // The toggle can be flipped elsewhere (onboarding); re-read on every appearance.
         .onAppear {
-            launchAtLogin = LoginItem.isEnabled
-            selectedLanguage = AppLanguage.selected()
+            cliInstallation = CLIInstaller.installationState()
         }
         .confirmationDialog(
             Text("Remove Macnitor and its local data?"),
@@ -153,25 +259,58 @@ struct GeneralSettingsTab: View {
         } message: {
             Text("Nothing was deleted. Drag Macnitor to the Trash instead, or run the uninstall script from the project page.")
         }
-        .alert(
-            Text("Macnitor could not relaunch."),
-            isPresented: $relaunchFailed
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Quit and reopen Macnitor to apply the selected language.")
+    }
+
+    @ViewBuilder
+    private var cliInstallationControl: some View {
+        switch cliInstallation {
+        case .installed:
+            HStack {
+                Label(
+                    String(localized: "alerts.cli.installed", defaultValue: "Installed"),
+                    systemImage: "checkmark.circle.fill"
+                )
+                .foregroundStyle(.green)
+                Text(verbatim: "/usr/local/bin/macnitor")
+                    .font(.system(.caption, design: .monospaced))
+                    .textSelection(.enabled)
+                Spacer()
+                Button(String(localized: "alerts.cli.remove", defaultValue: "Remove")) {
+                    removeCLI()
+                }
+            }
+        case .conflict:
+            Label(
+                String(
+                    localized: "alerts.cli.conflict",
+                    defaultValue: "A different command already exists at /usr/local/bin/macnitor."
+                ),
+                systemImage: "exclamationmark.triangle"
+            )
+            .foregroundStyle(.orange)
+        case .notInstalled, .repairable:
+            Button(String(localized: "alerts.cli.install", defaultValue: "Install CLI…")) {
+                installCLI()
+            }
         }
     }
 
-    private static var versionString: String {
-        let bundle = Bundle.main
-        let short = bundle.object(
-            forInfoDictionaryKey: "CFBundleShortVersionString"
-        ) as? String ?? "–"
-        let build = bundle.object(
-            forInfoDictionaryKey: "CFBundleVersion"
-        ) as? String ?? "–"
-        return "\(short) (\(build))"
+    private func installCLI() {
+        cliInstallationFailed = false
+        switch CLIInstaller.install() {
+        case .success: cliInstallation = CLIInstaller.installationState()
+        case .conflict: cliInstallation = .conflict
+        case .failed: cliInstallationFailed = true
+        }
+    }
+
+    private func removeCLI() {
+        cliInstallationFailed = false
+        switch CLIInstaller.remove() {
+        case .success: cliInstallation = CLIInstaller.installationState()
+        case .conflict: cliInstallation = .conflict
+        case .failed: cliInstallationFailed = true
+        }
     }
 }
 
@@ -203,8 +342,6 @@ struct AlertsSettingsTab: View {
     @Bindable var model: AppModel
     @State private var notificationAccess = NotificationAccessState.unknown
     @State private var testResult: NotificationAccessState?
-    @State private var cliInstallation = CLIInstaller.installationState()
-    @State private var cliInstallationFailed = false
 
     private typealias RuleKey = AlertRuleKey
 
@@ -259,139 +396,10 @@ struct AlertsSettingsTab: View {
                 Text("macOS owns notification permission and decides how alerts are presented. Macnitor cannot show one until you allow it there.")
             }
 
-            Section {
-                VStack(alignment: .leading, spacing: ExperienceSpacing.small) {
-                    Text(
-                        String(
-                            localized: "alerts.cli.description",
-                            defaultValue: "Install the bundled CLI to run macnitor from any Terminal. It remains read-only and uses the rules enabled above."
-                        )
-                    )
-                    cliInstallationControl
-                    if cliInstallationFailed {
-                        Label(
-                            String(
-                                localized: "alerts.cli.failed",
-                                defaultValue: "Installation was cancelled or failed. Nothing changed."
-                            ),
-                            systemImage: "xmark.circle"
-                        )
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                    }
-                    Text(
-                        String(
-                            localized: "alerts.cli.commands",
-                            defaultValue: "Available commands"
-                        )
-                    )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    Text(
-                        verbatim: """
-                        macnitor check
-                        macnitor check --json
-                        macnitor snapshot --json
-                        macnitor alerts watch --json
-                        macnitor alerts watch --json --heartbeat 60
-                        macnitor doctor --json
-                        """
-                    )
-                    .font(.system(.caption, design: .monospaced))
-                    .textSelection(.enabled)
-                }
-                .padding(.vertical, ExperienceSpacing.xSmall)
-            } header: {
-                Text(
-                    String(
-                        localized: "alerts.cli.title",
-                        defaultValue: "Command Line Access"
-                    )
-                )
-            } footer: {
-                Text(
-                    String(
-                        localized: "alerts.cli.footer",
-                        defaultValue: "Installation creates a link at /usr/local/bin/macnitor. macOS may ask for administrator permission."
-                    )
-                )
-            }
         }
         .formStyle(.grouped)
         .onAppear {
             refreshNotificationAccess()
-            cliInstallation = CLIInstaller.installationState()
-        }
-    }
-
-    @ViewBuilder
-    private var cliInstallationControl: some View {
-        switch cliInstallation {
-        case .installed:
-            HStack {
-                Label(
-                    String(
-                        localized: "alerts.cli.installed",
-                        defaultValue: "Installed"
-                    ),
-                    systemImage: "checkmark.circle.fill"
-                )
-                .foregroundStyle(.green)
-                Text(verbatim: "/usr/local/bin/macnitor")
-                    .font(.system(.caption, design: .monospaced))
-                    .textSelection(.enabled)
-                Spacer()
-                Button(
-                    String(
-                        localized: "alerts.cli.remove",
-                        defaultValue: "Remove"
-                    )
-                ) {
-                    removeCLI()
-                }
-            }
-        case .conflict:
-            Label(
-                String(
-                    localized: "alerts.cli.conflict",
-                    defaultValue: "A different command already exists at /usr/local/bin/macnitor."
-                ),
-                systemImage: "exclamationmark.triangle"
-            )
-            .foregroundStyle(.orange)
-        case .notInstalled, .repairable:
-            Button(
-                String(
-                    localized: "alerts.cli.install",
-                    defaultValue: "Install CLI…"
-                )
-            ) {
-                installCLI()
-            }
-        }
-    }
-
-    private func installCLI() {
-        cliInstallationFailed = false
-        switch CLIInstaller.install() {
-        case .success:
-            cliInstallation = CLIInstaller.installationState()
-        case .conflict:
-            cliInstallation = .conflict
-        case .failed:
-            cliInstallationFailed = true
-        }
-    }
-
-    private func removeCLI() {
-        cliInstallationFailed = false
-        switch CLIInstaller.remove() {
-        case .success:
-            cliInstallation = CLIInstaller.installationState()
-        case .conflict:
-            cliInstallation = .conflict
-        case .failed:
-            cliInstallationFailed = true
         }
     }
 

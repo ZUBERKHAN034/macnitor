@@ -1,7 +1,7 @@
 import SwiftUI
 import MetricsKit
 
-/// Menu bar tab of the settings window.
+/// Modules tab of the settings window.
 ///
 /// The pane reads top-down: the style (separate items or a single icon), a read-only
 /// preview of the menu bar as it will look, one row per module for choosing what that

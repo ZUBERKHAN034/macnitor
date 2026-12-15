@@ -862,7 +862,7 @@ private struct DashboardCapacityContent: View {
                     symbol: nil,
                     text: usedFraction.map { MetricFormat.percent($0, decimals: 1) }
                         ?? DashboardFormat.missingValue,
-                    tint: accent,
+                    tint: .secondary,
                     label: String(localized: "disk.used", defaultValue: "Used")
                 ),
                 DashboardChipFact(

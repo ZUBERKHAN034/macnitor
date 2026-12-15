@@ -14,6 +14,8 @@ enum ApplicationRoute: Equatable, Sendable {
     case metric(MetricID)
     case menuBar
     case alerts
+    case privacy
+    case advanced
     case attentionLog
     case about
     case whatsNew
@@ -41,10 +43,14 @@ enum ApplicationRoute: Equatable, Sendable {
                 return nil
             }
             self = .metric(metricID)
-        case ("menu-bar", []):
+        case ("menu-bar", []), ("modules", []):
             self = .menuBar
         case ("alerts", []):
             self = .alerts
+        case ("privacy", []):
+            self = .privacy
+        case ("advanced", []):
+            self = .advanced
         case ("attention-log", []):
             self = .attentionLog
         case ("about", []):
@@ -68,6 +74,10 @@ enum ApplicationRoute: Equatable, Sendable {
             "\(Self.scheme)://menu-bar"
         case .alerts:
             "\(Self.scheme)://alerts"
+        case .privacy:
+            "\(Self.scheme)://privacy"
+        case .advanced:
+            "\(Self.scheme)://advanced"
         case .attentionLog:
             "\(Self.scheme)://attention-log"
         case .about:

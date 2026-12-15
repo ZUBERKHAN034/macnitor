@@ -14,9 +14,11 @@ private final class SettingsWindow: NSWindow {
 @MainActor
 final class SettingsWindowController: NSObject, NSWindowDelegate {
     enum Pane: Int {
-        case general
-        case menuBar
-        case alerts
+        case general = 0
+        case modules = 1
+        case alerts = 2
+        case privacy = 3
+        case advanced = 4
     }
 
     private let model: AppModel
@@ -34,8 +36,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private static let selectedPaneKey = "settings.selectedPane"
     private static let toolbarIdentifier = NSToolbar.Identifier("macnitor.settings.toolbar")
     private static let generalIdentifier = NSToolbarItem.Identifier("macnitor.settings.general")
-    private static let menuBarIdentifier = NSToolbarItem.Identifier("macnitor.settings.menuBar")
+    private static let modulesIdentifier = NSToolbarItem.Identifier("macnitor.settings.modules")
     private static let alertsIdentifier = NSToolbarItem.Identifier("macnitor.settings.alerts")
+    private static let privacyIdentifier = NSToolbarItem.Identifier("macnitor.settings.privacy")
+    private static let advancedIdentifier = NSToolbarItem.Identifier("macnitor.settings.advanced")
 
     init(model: AppModel, dock: DockPresence) {
         self.model = model
@@ -96,13 +100,23 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         ))
         tabs.addTabViewItem(makeTab(
             MenuBarBuilderView(model: model),
-            label: String(localized: "settings.tab.menuBar", defaultValue: "Menu Bar"),
+            label: String(localized: "settings.tab.modules", defaultValue: "Modules"),
             symbol: "square.grid.2x2"
         ))
         tabs.addTabViewItem(makeTab(
             AlertsSettingsTab(model: model),
             label: String(localized: "settings.tab.alerts", defaultValue: "Alerts"),
             symbol: "bell.badge"
+        ))
+        tabs.addTabViewItem(makeTab(
+            PrivacySettingsTab(model: model),
+            label: String(localized: "settings.tab.privacy", defaultValue: "Privacy"),
+            symbol: "hand.raised"
+        ))
+        tabs.addTabViewItem(makeTab(
+            AdvancedSettingsTab(model: model),
+            label: String(localized: "settings.tab.advanced", defaultValue: "Advanced"),
+            symbol: "slider.horizontal.3"
         ))
         // The window toolbar is the only pane switcher; keep the content tab view
         // borderless and hidden from layout.
@@ -217,7 +231,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
 extension SettingsWindowController: NSToolbarDelegate {
     private static var toolbarIdentifiers: [NSToolbarItem.Identifier] {
-        [generalIdentifier, menuBarIdentifier, alertsIdentifier]
+        [generalIdentifier, modulesIdentifier, alertsIdentifier, privacyIdentifier, advancedIdentifier]
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -242,10 +256,12 @@ extension SettingsWindowController: NSToolbarDelegate {
         }
         let labels = [
             String(localized: "settings.tab.general", defaultValue: "General"),
-            String(localized: "settings.tab.menuBar", defaultValue: "Menu Bar"),
-            String(localized: "settings.tab.alerts", defaultValue: "Alerts")
+            String(localized: "settings.tab.modules", defaultValue: "Modules"),
+            String(localized: "settings.tab.alerts", defaultValue: "Alerts"),
+            String(localized: "settings.tab.privacy", defaultValue: "Privacy"),
+            String(localized: "settings.tab.advanced", defaultValue: "Advanced")
         ]
-        let symbols = ["gearshape", "square.grid.2x2", "bell.badge"]
+        let symbols = ["gearshape", "square.grid.2x2", "bell.badge", "hand.raised", "slider.horizontal.3"]
         let item = NSToolbarItem(itemIdentifier: itemIdentifier)
         item.label = labels[index]
         item.paletteLabel = labels[index]

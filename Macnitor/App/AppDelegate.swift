@@ -273,7 +273,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.menuBar.closeAfterActionMenuDismisses()
         }
         model.onOpenMenuBarSettings = { [weak self] in
-            self?.settings.show(pane: .menuBar)
+            self?.settings.show(pane: .modules)
         }
         model.onOpenOnboarding = { [weak self] in
             self?.showOnboarding()
@@ -441,9 +441,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .metric(let metricID):
             metricDetail.show(metricID: metricID)
         case .menuBar:
-            settings.show(pane: .menuBar)
+            settings.show(pane: .modules)
         case .alerts:
             settings.show(pane: .alerts)
+        case .privacy:
+            settings.show(pane: .privacy)
+        case .advanced:
+            settings.show(pane: .advanced)
         case .attentionLog:
             attentionLog.show()
         case .about:
