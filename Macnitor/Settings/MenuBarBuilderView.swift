@@ -1,15 +1,10 @@
 import SwiftUI
 import MetricsKit
 
-/// Modules tab of the settings window.
+/// Menu Bar pane of the settings window.
 ///
-/// The pane reads top-down: the style (separate items or a single icon), a read-only
-/// preview of the menu bar as it will look, one row per module for choosing what that
-/// module shows, then appearance. Each row is a set of independent chips rather than a
-/// single choice, because a module can put several items in the menu bar at once —
-/// Battery can show its icon and its health side by side. Every chip draws the real
-/// thing it will add, so the choice is made from what can actually be seen. Under the
-/// single icon the rows become plain switches for the dashboard's cards instead.
+/// Placement and everyday controls stay visible. Appearance is progressively disclosed,
+/// and the full Dashboard layout editor is created only while its sheet is open.
 ///
 /// **Live values are read only by the small leaf views at the bottom of this file.**
 /// Nothing in this view's own body touches `AppModel.latest`, so a new sample cannot
@@ -20,7 +15,8 @@ import MetricsKit
 /// a changing value inside a leaf.
 struct MenuBarBuilderView: View {
     @Bindable var model: AppModel
-    @State private var confirmsDashboardReset = false
+    @State private var showsLayoutEditor = false
+    @State private var showsAppearance = false
 
     var body: some View {
         Form {
@@ -30,45 +26,6 @@ struct MenuBarBuilderView: View {
                 Text("Menubar Preview")
             } footer: {
                 Text("Hold Command and drag an item in the menu bar to reorder it.")
-            }
-
-            Section {
-                VStack(alignment: .leading, spacing: ExperienceSpacing.small) {
-                    HStack {
-                        Text("Drag cards to arrange the Dashboard")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Reset Layout") {
-                            confirmsDashboardReset = true
-                        }
-                        .controlSize(.small)
-                        .disabled(model.dashboardCardOrder.isEmpty)
-                    }
-                    DashboardPopoverView(
-                        model: model,
-                        showsAllWatchedModules: false,
-                        isSettingsPreview: true
-                    )
-                    .frame(maxWidth: .infinity)
-                    .accessibilityLabel("Dashboard layout preview. Drag cards to reorder them.")
-                }
-                .confirmationDialog(
-                    "Reset Dashboard layout?",
-                    isPresented: $confirmsDashboardReset,
-                    titleVisibility: .visible
-                ) {
-                    Button("Reset Layout", role: .destructive) {
-                        model.resetDashboardCardOrder()
-                    }
-                    Button("Cancel", role: .cancel) { }
-                } message: {
-                    Text("Cards return to their default order.")
-                }
-            } header: {
-                Text("Dashboard Preview")
-            } footer: {
-                Text("Drag any card onto another position. The Dashboard uses this order wherever it opens.")
             }
 
             Section {
@@ -89,15 +46,6 @@ struct MenuBarBuilderView: View {
                 Text(String(localized: "duobar.replaceDashboard.help", defaultValue: "Shows live battery, network, and audio status in the menu bar. Clicking it opens DuoBar controls."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                if model.usesDuoBarDashboard {
-                    Toggle(
-                        String(localized: "duobar.batteryColorCoding", defaultValue: "Color battery by charge level"),
-                        isOn: $model.batteryColorCoding
-                    )
-                    Text(String(localized: "duobar.batteryColorCoding.help", defaultValue: "Colors the ring green while charging, yellow in low power mode, and red below 20% charge."))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
                 if let reason = model.dashboardIconHiddenBlockedReason {
                     Text(reason)
                         .font(.caption)
@@ -114,18 +62,14 @@ struct MenuBarBuilderView: View {
                         Text(behavior.localizedName).tag(behavior)
                     }
                 }
+                LabeledContent("Dashboard layout") {
+                    Button("Customize Layout…") { showsLayoutEditor = true }
+                }
             } header: {
                 Text(
                     String(
                         localized: "builder.dashboard.section",
                         defaultValue: "Dashboard"
-                    )
-                )
-            } footer: {
-                Text(
-                    String(
-                        localized: "builder.clickBehavior.footer",
-                        defaultValue: "With the Dashboard chosen, clicking any module item opens the Dashboard; click a card for that module's detail."
                     )
                 )
             }
@@ -150,48 +94,61 @@ struct MenuBarBuilderView: View {
             }
 
             Section {
-                Toggle("Show module icons", isOn: $model.showMenuBarIcons)
-                Picker("Chart color", selection: $model.accentChoice) {
-                    ForEach(AccentChoice.allCases) { choice in
-                        Text(choice.localizedName).tag(choice)
+                DisclosureGroup(isExpanded: $showsAppearance) {
+                    Toggle("Show module icons", isOn: $model.showMenuBarIcons)
+                    Picker("Chart color", selection: $model.accentChoice) {
+                        ForEach(AccentChoice.allCases) { choice in
+                            Text(choice.localizedName).tag(choice)
+                        }
                     }
-                }
-                Picker(
-                    String(
-                        localized: "dashboard.appearance.label",
-                        defaultValue: "Dashboard appearance"
-                    ),
-                    selection: $model.dashboardAppearance
-                ) {
-                    ForEach(DashboardAppearance.allCases) { appearance in
-                        Text(appearance.localizedName).tag(appearance)
+                    Picker(
+                        String(
+                            localized: "dashboard.appearance.label",
+                            defaultValue: "Dashboard appearance"
+                        ),
+                        selection: $model.dashboardAppearance
+                    ) {
+                        ForEach(DashboardAppearance.allCases) { appearance in
+                            Text(appearance.localizedName).tag(appearance)
+                        }
                     }
+                    LabeledContent(String(localized: "dashboard.appearance.opacity", defaultValue: "Dashboard background opacity")) {
+                        HStack(spacing: ExperienceSpacing.small) {
+                            Slider(
+                                value: $model.dashboardBackgroundOpacity,
+                                in: 0...DashboardAppearance.maximumBackgroundOpacity,
+                                step: 0.01
+                            )
+                            .accessibilityLabel(String(
+                                localized: "dashboard.appearance.opacity",
+                                defaultValue: "Dashboard background opacity"
+                            ))
+                            .accessibilityValue("\(Int((model.dashboardBackgroundOpacity * 100).rounded()))%")
+                            Text("\(Int((model.dashboardBackgroundOpacity * 100).rounded()))%")
+                                .monospacedDigit()
+                                .frame(width: 38, alignment: .trailing)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    if model.usesDuoBarDashboard {
+                        Toggle(
+                            String(localized: "duobar.batteryColorCoding", defaultValue: "Color battery by charge level"),
+                            isOn: $model.batteryColorCoding
+                        )
+                        Text(String(localized: "duobar.batteryColorCoding.help", defaultValue: "Colors the ring green while charging, yellow in low power mode, and red below 20% charge."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                } label: {
+                    LabeledContent("Appearance", value: model.dashboardAppearance.localizedName)
                 }
-                HStack(spacing: ExperienceSpacing.small) {
-                    Text(String(
-                        localized: "dashboard.appearance.opacity",
-                        defaultValue: "Dashboard background opacity"
-                    ))
-                    Slider(
-                        value: $model.dashboardBackgroundOpacity,
-                        in: 0...DashboardAppearance.maximumBackgroundOpacity,
-                        step: 0.01
-                    )
-                    .accessibilityLabel(String(
-                        localized: "dashboard.appearance.opacity",
-                        defaultValue: "Dashboard background opacity"
-                    ))
-                    Text("\(Int((model.dashboardBackgroundOpacity * 100).rounded()))%")
-                        .monospacedDigit()
-                        .frame(width: 38, alignment: .trailing)
-                        .foregroundStyle(.secondary)
-                }
-            } header: {
-                Text("Appearance")
             }
 
         }
         .formStyle(.grouped)
+        .sheet(isPresented: $showsLayoutEditor) {
+            DashboardLayoutEditor(model: model)
+        }
         // Preview tiles are only honest if every module is being sampled, including
         // the ones the user has not added yet.
         .onAppear { model.beginBuilderPreview() }
@@ -337,6 +294,55 @@ private struct DeviceModuleRow: View {
             Label(DeviceCardName.localized, systemImage: "desktopcomputer")
         }
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// Created only for the layout task; closing it releases the live card tree.
+private struct DashboardLayoutEditor: View {
+    let model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmsReset = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Dashboard layout").font(.headline)
+                Spacer()
+                Button("Done") { dismiss() }
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding()
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: ExperienceSpacing.medium) {
+                    Text("Drag cards to arrange the Dashboard")
+                        .foregroundStyle(.secondary)
+                    DashboardPopoverView(
+                        model: model,
+                        showsAllWatchedModules: false,
+                        isSettingsPreview: true
+                    )
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel("Dashboard layout preview. Drag cards to reorder them.")
+                }
+                .padding()
+            }
+            Divider()
+            HStack {
+                Button("Reset Layout") { confirmsReset = true }
+                    .disabled(model.dashboardCardOrder.isEmpty)
+                Spacer()
+            }
+            .padding()
+        }
+        .frame(width: 600, height: 540)
+        .onExitCommand { dismiss() }
+        .confirmationDialog("Reset Dashboard layout?", isPresented: $confirmsReset, titleVisibility: .visible) {
+            Button("Reset Layout", role: .destructive) { model.resetDashboardCardOrder() }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("Cards return to their default order.")
+        }
     }
 }
 

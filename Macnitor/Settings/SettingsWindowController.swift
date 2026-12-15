@@ -26,7 +26,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             case .general:
                 String(localized: "settings.tab.general", defaultValue: "General")
             case .modules:
-                String(localized: "settings.tab.modules", defaultValue: "Modules")
+                String(localized: "settings.tab.modules", defaultValue: "Menu Bar")
             case .alerts:
                 String(localized: "settings.tab.alerts", defaultValue: "Alerts")
             case .privacy:
@@ -39,10 +39,20 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         var symbol: String {
             switch self {
             case .general: "gearshape"
-            case .modules: "square.grid.2x2"
+            case .modules: "menubar.rectangle"
             case .alerts: "bell.badge"
             case .privacy: "hand.raised"
             case .advanced: "slider.horizontal.3"
+            }
+        }
+
+        var tint: Color {
+            switch self {
+            case .general: .gray
+            case .modules: .blue
+            case .alerts: .red
+            case .privacy: .blue
+            case .advanced: .gray
             }
         }
     }
@@ -180,8 +190,18 @@ private struct SettingsNavigationView: View {
         NavigationSplitView {
             List(selection: $navigation.selectedPane) {
                 ForEach(SettingsWindowController.Pane.allCases) { pane in
-                    Label(pane.title, systemImage: pane.symbol)
-                        .tag(pane)
+                    Label {
+                        Text(pane.title)
+                    } icon: {
+                        Image(systemName: pane.symbol)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(.white)
+                            .frame(width: 25, height: 25)
+                            .background(pane.tint, in: RoundedRectangle(cornerRadius: 6))
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.vertical, 3)
+                    .tag(pane)
                 }
             }
             .listStyle(.sidebar)
@@ -193,6 +213,8 @@ private struct SettingsNavigationView: View {
         } detail: {
             paneContent(for: navigation.selectedPane)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .navigationTitle(navigation.selectedPane.title)
+                .toggleStyle(.switch)
         }
         .navigationSplitViewStyle(.balanced)
         .onChange(of: navigation.selectedPane) { _, pane in

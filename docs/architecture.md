@@ -326,6 +326,13 @@ heaviest surface — a SwiftUI window's working set is most of the footprint a m
 is budgeted for, about 35 MB on the reference Mac — and the selected pane and frame are
 restored from preferences when it opens again.
 
+The Settings sidebar separates General, Menu Bar, Alerts, Privacy, and Advanced in a
+shared window. Everyday controls remain visible in grouped forms. Appearance, alert
+tuning, notification tools, diagnostics, command-line access, and removal use progressive
+disclosure without changing saved values. The Dashboard layout editor opens in a sheet;
+its live card tree exists only while that sheet is presented. Live alert and energy
+status remain leaf views so sampling does not rebuild their surrounding forms.
+
 What's New is keyed by version. `ReleaseHighlights` maps a marketing version to the two or
 three things worth telling someone about, and the window shows the running build's entry;
 before that it was one hardcoded list, so every upgrade was greeted with news from an older
