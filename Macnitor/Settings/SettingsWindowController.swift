@@ -100,7 +100,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         self.navigation = navigation
 
         let host = NSHostingController(
-            rootView: SettingsNavigationView(model: model, navigation: navigation) { [weak self] pane in
+            rootView: SettingsNavigationView(navigation: navigation, model: model) { [weak self] pane in
                 self?.selectionDidChange(to: pane)
             }
             .quietFocusRing()
