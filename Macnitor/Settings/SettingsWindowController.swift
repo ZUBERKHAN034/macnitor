@@ -191,7 +191,7 @@ private struct SettingsNavigationView: View {
             )
             .toolbar(removing: .sidebarToggle)
         } detail: {
-            paneContent
+            paneContent(for: navigation.selectedPane)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .navigationSplitViewStyle(.balanced)
@@ -200,19 +200,18 @@ private struct SettingsNavigationView: View {
         }
     }
 
-    @ViewBuilder
-    private var paneContent: some View {
-        switch navigation.selectedPane {
+    private func paneContent(for pane: SettingsWindowController.Pane) -> AnyView {
+        switch pane {
         case .general:
-            GeneralSettingsTab(model: model)
+            AnyView(GeneralSettingsTab(model: model))
         case .modules:
-            MenuBarBuilderView(model: model)
+            AnyView(MenuBarBuilderView(model: model))
         case .alerts:
-            AlertsSettingsTab(model: model)
+            AnyView(AlertsSettingsTab(model: model))
         case .privacy:
-            PrivacySettingsTab(model: model)
+            AnyView(PrivacySettingsTab(model: model))
         case .advanced:
-            AdvancedSettingsTab(model: model)
+            AnyView(AdvancedSettingsTab(model: model))
         }
     }
 }
