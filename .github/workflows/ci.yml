@@ -83,6 +83,21 @@ jobs:
           echo "Macnitor architectures: $architectures"
           [[ " $architectures " == *" arm64 "* && " $architectures " == *" x86_64 "* ]]
 
+      - name: Sign and verify development app
+        run: |
+          app="build/ci-derived/Build/Products/Debug/Macnitor.app"
+          test -f "$app/Contents/Frameworks/Sparkle.framework/Sparkle"
+          for architecture in arm64 x86_64; do
+            otool -arch "$architecture" -l "$app/Contents/MacOS/Macnitor" | \
+              awk '/cmd LC_RPATH/{getline; getline; print $2}' | \
+              grep -Fx '@executable_path/../Frameworks'
+          done
+          codesign --force --sign - "$app/Contents/Helpers/macnitor"
+          codesign --force --sign - "$app/Contents/PlugIns/MacnitorWidget.appex"
+          codesign --force --sign - "$app/Contents/Frameworks/Sparkle.framework"
+          codesign --force --sign - "$app"
+          codesign --verify --deep --strict "$app"
+
       - name: Package app build
         run: ditto -c -k --sequesterRsrc --keepParent build/ci-derived/Build/Products/Debug/Macnitor.app Macnitor-Debug.zip
 

@@ -86,6 +86,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mectrics.app
         PRODUCT_NAME: Macnitor
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
         MARKETING_VERSION: "1.10.0"
         CURRENT_PROJECT_VERSION: "14"
         GENERATE_INFOPLIST_FILE: YES

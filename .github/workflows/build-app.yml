@@ -1,8 +1,8 @@
 name: Build app
 
-# Builds an unsigned Debug Macnitor.app and uploads it as a downloadable artifact, so a
-# change can be tried on a real Mac before it is released. Signing is off (no Developer ID
-# on the runner); release builds are still signed and notarized locally by
+# Builds an ad hoc signed Debug Macnitor.app and uploads it as a downloadable artifact, so a
+# change can be tried on a real Mac before it is released. The runner uses a local development signature without Developer ID;
+# release builds are still signed and notarized locally by
 # scripts/release.sh, exactly as before.
 #
 # To try a build on your Mac:
@@ -18,7 +18,7 @@ on:
 
 jobs:
   build:
-    name: Macnitor.app (unsigned Debug)
+    name: Macnitor.app (development Debug)
     runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v7
@@ -67,6 +67,21 @@ jobs:
           architectures=$(lipo -archs build/DerivedData/Build/Products/Debug/Macnitor.app/Contents/MacOS/Macnitor)
           echo "Macnitor architectures: $architectures"
           [[ " $architectures " == *" arm64 "* && " $architectures " == *" x86_64 "* ]]
+
+      - name: Sign and verify development app
+        run: |
+          app="build/DerivedData/Build/Products/Debug/Macnitor.app"
+          test -f "$app/Contents/Frameworks/Sparkle.framework/Sparkle"
+          for architecture in arm64 x86_64; do
+            otool -arch "$architecture" -l "$app/Contents/MacOS/Macnitor" | \
+              awk '/cmd LC_RPATH/{getline; getline; print $2}' | \
+              grep -Fx '@executable_path/../Frameworks'
+          done
+          codesign --force --sign - "$app/Contents/Helpers/macnitor"
+          codesign --force --sign - "$app/Contents/PlugIns/MacnitorWidget.appex"
+          codesign --force --sign - "$app/Contents/Frameworks/Sparkle.framework"
+          codesign --force --sign - "$app"
+          codesign --verify --deep --strict "$app"
 
       - name: Package the app
         run: |
