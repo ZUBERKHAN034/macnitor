@@ -11,58 +11,50 @@ struct GeneralSettingsTab: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Launch at login", isOn: $launchAtLogin)
-                    .onChange(of: launchAtLogin) { _, newValue in
-                        LoginItem.setEnabled(newValue)
+                SettingsToggleRow(
+                    title: "Launch at login",
+                    subtitle: "Start Macnitor when you sign in.",
+                    isOn: $launchAtLogin
+                )
+                .onChange(of: launchAtLogin) { _, newValue in
+                    LoginItem.setEnabled(newValue)
+                }
+                SettingsRow(title: "Language") {
+                    Picker("Language", selection: $selectedLanguage) {
+                        ForEach(AppLanguage.allCases) { language in
+                            Text(language.localizedName).tag(language)
+                        }
                     }
-            } header: {
-                Text("Startup")
-            } footer: {
-                Text("Macnitor runs in the menu bar.")
-            }
-
-            Section {
-                Picker("Language", selection: $selectedLanguage) {
-                    ForEach(AppLanguage.allCases) { language in
-                        Text(language.localizedName).tag(language)
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .onChange(of: selectedLanguage) { _, newValue in
+                        AppLanguage.apply(newValue)
                     }
                 }
-                .onChange(of: selectedLanguage) { _, newValue in
-                    AppLanguage.apply(newValue)
-                }
-
                 if selectedLanguage != AppLanguage.selectionAtLaunch {
-                    Button("Relaunch Macnitor") {
-                        if !AppRelauncher.relaunch() {
-                            relaunchFailed = true
+                    SettingsRow(title: "Relaunch to apply your language.") {
+                        Button("Relaunch Macnitor") {
+                            if !AppRelauncher.relaunch() { relaunchFailed = true }
                         }
                     }
                 }
             } header: {
-                Text("Language")
-            } footer: {
-                if selectedLanguage != AppLanguage.selectionAtLaunch {
-                    Text("Relaunch Macnitor to apply the selected language.")
-                }
+                Text("Application")
             }
 
             Section {
-                Toggle(isOn: $model.automaticUpdateChecks) {
-                    Text("Check for updates automatically")
-                    Text("Asks whether a newer version exists. Nothing about you or your Mac is sent.")
-                }
-                LabeledContent("Version") {
-                    HStack(spacing: ExperienceSpacing.medium) {
-                        Text(Self.versionString).foregroundStyle(.secondary)
-                        Button("Check for Updates…") { model.onCheckForUpdates?() }
-                    }
+                SettingsToggleRow(
+                    title: "Check for updates automatically",
+                    subtitle: "Downloads and installs only with your permission.",
+                    isOn: $model.automaticUpdateChecks
+                )
+                SettingsRow(title: "Version") {
+                    Text(Self.versionString).foregroundStyle(.secondary)
+                    Button("Check for Updates…") { model.onCheckForUpdates?() }
                 }
             } header: {
                 Text("Updates")
-            } footer: {
-                Text("Updates are downloaded and installed only with your permission.")
             }
-
         }
         .formStyle(.grouped)
         // The toggle can be flipped elsewhere (onboarding); re-read on every appearance.
@@ -98,24 +90,29 @@ struct PrivacySettingsTab: View {
     var body: some View {
         Form {
             Section {
-                Label("Your readings never leave this Mac. Macnitor has no telemetry.",
-                      systemImage: "lock.shield")
-                    .padding(.vertical, ExperienceSpacing.xSmall)
+                SettingsRow(
+                    title: "Private by design",
+                    subtitle: "No analytics or telemetry. Your readings are processed on this Mac."
+                ) {
+                    Image(systemName: "lock.shield")
+                        .font(.system(size: 24, weight: .light))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
             }
             Section {
-                LabeledContent {
-                    Button("Open") { model.onOpenAttentionLog?() }
-                } label: {
-                    Text("Attention Log")
-                    Text("What needed attention and when, kept on this Mac")
-                }
-                DisclosureGroup("Diagnostics") {
-                    Text("Preview and save a support file, with identifiers removed")
-                        .foregroundStyle(.secondary)
-                    Button("Open…") { model.onOpenDiagnostics?() }
-                }
+                SettingsDestinationRow(
+                    title: "Attention Log",
+                    subtitle: "Review alerts and recoveries saved on this Mac."
+                ) { model.onOpenAttentionLog?() }
+                SettingsDestinationRow(
+                    title: "Diagnostics",
+                    subtitle: "Preview a support report before sharing it."
+                ) { model.onOpenDiagnostics?() }
             } header: {
-                Text("On This Mac")
+                Text("Local Data")
+            } footer: {
+                Text("Nothing is sent automatically.")
             }
         }
         .formStyle(.grouped)
@@ -134,8 +131,9 @@ struct AdvancedSettingsTab: View {
     var body: some View {
         Form {
             Section {
-                Toggle(
-                    "Ease off when on battery or hot",
+                SettingsToggleRow(
+                    title: "Adaptive monitoring",
+                    subtitle: "Use fewer resources on battery or when your Mac is hot.",
                     isOn: $model.adaptMonitoringToEnergyState
                 )
                 if model.adaptMonitoringToEnergyState {
@@ -143,12 +141,35 @@ struct AdvancedSettingsTab: View {
                 }
             } header: {
                 Text("Energy")
-            } footer: {
-                Text("Reduces monitoring work on battery or when your Mac is hot. Alert timing stays the same.")
             }
 
             Section {
-                DisclosureGroup(isExpanded: $showsCLI) {
+                SettingsDestinationRow(
+                    title: "Command Line Access",
+                    subtitle: "Set up read-only checks and automation in Terminal."
+                ) { showsCLI = true }
+            } header: {
+                Text("Automation")
+            }
+
+            Section {
+                DisclosureGroup("Maintenance", isExpanded: $showsRemoval) {
+                    Text("Deletes the app, settings, and local history stored on this Mac")
+                        .foregroundStyle(.secondary)
+                    Button("Uninstall…", role: .destructive) {
+                        showUninstallConfirmation = true
+                    }
+                    Text("macOS may retain the widget’s protected cache after removal and reclaims it once the extension is gone.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+        }
+        .formStyle(.grouped)
+        .sheet(isPresented: $showsCLI) {
+            SettingsDetailSheet(title: "Command Line Access") {
+                Section {
                     Text("Run read-only checks in Terminal using your saved alert rules.")
                         .foregroundStyle(.secondary)
                     cliInstallationControl
@@ -173,32 +194,9 @@ struct AdvancedSettingsTab: View {
                     Text(String(localized: "alerts.cli.footer", defaultValue: "Installation creates a link at /usr/local/bin/macnitor. macOS may ask for administrator permission."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                } label: {
-                    LabeledContent {
-                        if cliInstallation == .installed {
-                            Text(String(localized: "alerts.cli.installed", defaultValue: "Installed"))
-                        }
-                    } label: {
-                        Text(String(localized: "alerts.cli.title", defaultValue: "Command Line Access"))
-                    }
                 }
             }
-
-            Section {
-                DisclosureGroup("Remove Macnitor", isExpanded: $showsRemoval) {
-                    Text("Deletes the app, settings, and local history stored on this Mac")
-                        .foregroundStyle(.secondary)
-                    Button("Uninstall…", role: .destructive) {
-                        showUninstallConfirmation = true
-                    }
-                    Text("macOS may retain the widget’s protected cache after removal and reclaims it once the extension is gone.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
         }
-        .formStyle(.grouped)
         .onAppear {
             cliInstallation = CLIInstaller.installationState()
             showsCLI = cliInstallation == .conflict || cliInstallation == .repairable
@@ -328,7 +326,7 @@ struct AlertsSettingsTab: View {
     @Bindable var model: AppModel
     @State private var notificationAccess = NotificationAccessState.unknown
     @State private var testResult: NotificationAccessState?
-    @State private var expandedRules: Set<AlertRuleKey> = []
+    @State private var editingRule: AlertRuleKey?
     @State private var showsNotificationTools = false
 
     private typealias RuleKey = AlertRuleKey
@@ -347,7 +345,7 @@ struct AlertsSettingsTab: View {
                     AlertRuleSummary(model: model, keys: ruleKeys)
                 }
             } footer: {
-                Text("When a rule alerts it notifies you, badges the Dashboard icon, and is recorded in the Attention Log. A rule rests for 15 minutes after it alerts.")
+                Text("Alerts appear as notifications and a badge on the Dashboard.")
             }
 
             Section {
@@ -386,8 +384,17 @@ struct AlertsSettingsTab: View {
 
         }
         .formStyle(.grouped)
-        .onAppear {
-            refreshNotificationAccess()
+        .onAppear { refreshNotificationAccess() }
+        .sheet(item: $editingRule) { key in
+            SettingsDetailSheet(title: "Alert options") {
+                Section {
+                    Text(label(for: key)).font(.headline)
+                    if key != .system(.batteryService) {
+                        LabeledContent("Limit") { thresholdControl(key) }
+                    }
+                    LabeledContent("Alert after") { durationPicker(key) }
+                }
+            }
         }
     }
 
@@ -422,32 +429,30 @@ struct AlertsSettingsTab: View {
     @ViewBuilder
     private func ruleRow(_ key: RuleKey) -> some View {
         let enabled = isEnabled(key)
-        VStack(alignment: .leading, spacing: ExperienceSpacing.small) {
-            Toggle(isOn: enabledBinding(key)) {
-                Text(label(for: key))
-                Text("\(thresholdSummary(key)) · \(durationSummary(key))")
+        VStack(alignment: .leading, spacing: 8) {
+            SettingsRow(title: LocalizedStringKey(label(for: key))) {
+                Text(thresholdSummary(key))
                     .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                Toggle("", isOn: enabledBinding(key))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .accessibilityLabel(label(for: key))
             }
             if enabled {
-                DisclosureGroup(isExpanded: Binding(
-                    get: { expandedRules.contains(key) },
-                    set: { expanded in
-                        if expanded { expandedRules.insert(key) }
-                        else { expandedRules.remove(key) }
+                HStack(spacing: ExperienceSpacing.small) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 4) { AlertRuleLiveLine(model: model, key: key) }
+                        Text(durationSummary(key)).font(.caption)
                     }
-                )) {
-                    if key != .system(.batteryService) {
-                        LabeledContent("Limit") { thresholdControl(key) }
-                    }
-                    LabeledContent("Alert after") { durationPicker(key) }
-                } label: {
-                    HStack(spacing: ExperienceSpacing.xSmall) {
-                        AlertRuleLiveLine(model: model, key: key)
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Edit…") { editingRule = key }
+                        .accessibilityLabel(Text("Alert options: \(label(for: key))"))
                 }
-                .accessibilityLabel(Text("Alert options: \(label(for: key))"))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 4)
             }
         }
     }

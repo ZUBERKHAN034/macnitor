@@ -17,6 +17,7 @@ struct MenuBarBuilderView: View {
     @Bindable var model: AppModel
     @State private var showsLayoutEditor = false
     @State private var showsAppearance = false
+    @State private var expandedModules: Set<MetricID> = []
 
     var body: some View {
         Form {
@@ -24,54 +25,35 @@ struct MenuBarBuilderView: View {
                 previewStrip
             } header: {
                 Text("Menubar Preview")
-            } footer: {
-                Text("Hold Command and drag an item in the menu bar to reorder it.")
             }
 
             Section {
-                Toggle(
-                    String(
-                        localized: "builder.dashboardIcon.show",
-                        defaultValue: "Show Dashboard icon"
-                    ),
+                SettingsToggleRow(
+                    title: "builder.dashboardIcon.show",
                     isOn: Binding(
                         get: { model.dashboardIconVisible },
                         set: { model.setDashboardIconVisible($0) }
                     )
                 )
-                Toggle(
-                    String(localized: "duobar.replaceDashboard", defaultValue: "Replace Dashboard icon with DuoBar"),
+                SettingsToggleRow(
+                    title: "Use DuoBar",
+                    subtitle: "Battery, Wi-Fi, and sound in one menu bar icon.",
                     isOn: $model.usesDuoBarDashboard
                 )
-                Text(String(localized: "duobar.replaceDashboard.help", defaultValue: "Shows live battery, network, and audio status in the menu bar. Clicking it opens DuoBar controls."))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                 if let reason = model.dashboardIconHiddenBlockedReason {
-                    Text(reason)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text(reason).font(.callout).foregroundStyle(.secondary)
                 }
-                Picker(
-                    String(
-                        localized: "builder.clickBehavior.label",
-                        defaultValue: "Clicking a menu bar item opens"
-                    ),
-                    selection: $model.moduleClickBehavior
-                ) {
-                    ForEach(ModuleClickBehavior.allCases) { behavior in
-                        Text(behavior.localizedName).tag(behavior)
+                SettingsRow(title: "Clicking an item") {
+                    Picker("builder.clickBehavior.label", selection: $model.moduleClickBehavior) {
+                        ForEach(ModuleClickBehavior.allCases) { behavior in
+                            Text(behavior.localizedName).tag(behavior)
+                        }
                     }
-                }
-                LabeledContent("Dashboard layout") {
-                    Button("Customize Layout…") { showsLayoutEditor = true }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
                 }
             } header: {
-                Text(
-                    String(
-                        localized: "builder.dashboard.section",
-                        defaultValue: "Dashboard"
-                    )
-                )
+                Text("Menu Bar")
             }
 
             Section {
@@ -85,63 +67,18 @@ struct MenuBarBuilderView: View {
             } header: {
                 Text("Modules")
             } footer: {
-                Text(
-                    String(
-                        localized: "builder.modules.placementFooter",
-                        defaultValue: "Each module takes its own menu bar item, or a card in the Dashboard. Modules appear only when this Mac reports the required hardware. Temperatures are available inside CPU, Memory, and GPU."
-                    )
-                )
+                Text("Choose a menu bar item, a Dashboard card, or both.")
             }
 
             Section {
-                DisclosureGroup(isExpanded: $showsAppearance) {
-                    Toggle("Show module icons", isOn: $model.showMenuBarIcons)
-                    Picker("Chart color", selection: $model.accentChoice) {
-                        ForEach(AccentChoice.allCases) { choice in
-                            Text(choice.localizedName).tag(choice)
-                        }
-                    }
-                    Picker(
-                        String(
-                            localized: "dashboard.appearance.label",
-                            defaultValue: "Dashboard appearance"
-                        ),
-                        selection: $model.dashboardAppearance
-                    ) {
-                        ForEach(DashboardAppearance.allCases) { appearance in
-                            Text(appearance.localizedName).tag(appearance)
-                        }
-                    }
-                    LabeledContent(String(localized: "dashboard.appearance.opacity", defaultValue: "Dashboard background opacity")) {
-                        HStack(spacing: ExperienceSpacing.small) {
-                            Slider(
-                                value: $model.dashboardBackgroundOpacity,
-                                in: 0...DashboardAppearance.maximumBackgroundOpacity,
-                                step: 0.01
-                            )
-                            .accessibilityLabel(String(
-                                localized: "dashboard.appearance.opacity",
-                                defaultValue: "Dashboard background opacity"
-                            ))
-                            .accessibilityValue("\(Int((model.dashboardBackgroundOpacity * 100).rounded()))%")
-                            Text("\(Int((model.dashboardBackgroundOpacity * 100).rounded()))%")
-                                .monospacedDigit()
-                                .frame(width: 38, alignment: .trailing)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    if model.usesDuoBarDashboard {
-                        Toggle(
-                            String(localized: "duobar.batteryColorCoding", defaultValue: "Color battery by charge level"),
-                            isOn: $model.batteryColorCoding
-                        )
-                        Text(String(localized: "duobar.batteryColorCoding.help", defaultValue: "Colors the ring green while charging, yellow in low power mode, and red below 20% charge."))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                } label: {
-                    LabeledContent("Appearance", value: model.dashboardAppearance.localizedName)
+                SettingsDestinationRow(title: "Appearance", subtitle: "Icons, chart colors, and Dashboard style.") {
+                    showsAppearance = true
                 }
+                SettingsDestinationRow(title: "Dashboard layout", subtitle: "Arrange the cards in your Dashboard.") {
+                    showsLayoutEditor = true
+                }
+            } header: {
+                Text("Customize")
             }
 
         }
@@ -149,10 +86,62 @@ struct MenuBarBuilderView: View {
         .sheet(isPresented: $showsLayoutEditor) {
             DashboardLayoutEditor(model: model)
         }
+        .sheet(isPresented: $showsAppearance) {
+            SettingsDetailSheet(title: "Appearance") { appearanceControls }
+        }
         // Preview tiles are only honest if every module is being sampled, including
         // the ones the user has not added yet.
         .onAppear { model.beginBuilderPreview() }
         .onDisappear { model.endBuilderPreview() }
+    }
+
+    private var appearanceControls: some View {
+        Section {
+            Toggle("Show module icons", isOn: $model.showMenuBarIcons)
+            Picker("Chart color", selection: $model.accentChoice) {
+                ForEach(AccentChoice.allCases) { choice in
+                    Text(choice.localizedName).tag(choice)
+                }
+            }
+            Picker(
+                String(
+                    localized: "dashboard.appearance.label",
+                    defaultValue: "Dashboard appearance"
+                ),
+                selection: $model.dashboardAppearance
+            ) {
+                ForEach(DashboardAppearance.allCases) { appearance in
+                    Text(appearance.localizedName).tag(appearance)
+                }
+            }
+            LabeledContent(String(localized: "dashboard.appearance.opacity", defaultValue: "Dashboard background opacity")) {
+                HStack(spacing: ExperienceSpacing.small) {
+                    Slider(
+                        value: $model.dashboardBackgroundOpacity,
+                        in: 0...DashboardAppearance.maximumBackgroundOpacity,
+                        step: 0.01
+                    )
+                    .accessibilityLabel(String(
+                        localized: "dashboard.appearance.opacity",
+                        defaultValue: "Dashboard background opacity"
+                    ))
+                    .accessibilityValue("\(Int((model.dashboardBackgroundOpacity * 100).rounded()))%")
+                    Text("\(Int((model.dashboardBackgroundOpacity * 100).rounded()))%")
+                        .monospacedDigit()
+                        .frame(width: 38, alignment: .trailing)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if model.usesDuoBarDashboard {
+                Toggle(
+                    String(localized: "duobar.batteryColorCoding", defaultValue: "Color battery by charge level"),
+                    isOn: $model.batteryColorCoding
+                )
+                Text(String(localized: "duobar.batteryColorCoding.help", defaultValue: "Colors the ring green while charging, yellow in low power mode, and red below 20% charge."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 
     // MARK: - Preview strip
@@ -193,25 +182,17 @@ struct MenuBarBuilderView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, ExperienceSpacing.medium)
-        .frame(minHeight: 34)
+        .frame(minHeight: 32)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(
-                cornerRadius: ExperienceRadius.compact,
-                style: .continuous
-            )
-            .fill(.secondary.opacity(0.09))
-        )
+        .help("Hold Command and drag an item in the menu bar to reorder it.")
     }
 
     // MARK: - Module rows
 
     /// One module: where it goes, and — when it takes items of its own — which of them.
     ///
-    /// The chips appear whenever the module draws items — on its own or in both places —
-    /// and stay hidden otherwise rather than being dimmed: a look it cannot show right
-    /// now is not a choice to be made (AGENTS.md §4).
+    /// Appearance choices expand beneath modules that have their own menu bar items.
+    /// A module placed only in the Dashboard does not offer menu bar components.
     private func moduleRow(_ id: MetricID) -> some View {
         VStack(alignment: .leading, spacing: ExperienceSpacing.small) {
             LabeledContent {
@@ -244,18 +225,27 @@ struct MenuBarBuilderView: View {
                 }
             }
             if model.placement(of: id).showsOwnItems {
-                HStack(spacing: ExperienceSpacing.small) {
-                    ForEach(model.availableComponents(for: id)) { component in
-                        MenuBarComponentChip(
-                            model: model,
-                            id: id,
-                            component: component
-                        )
+                DisclosureGroup("Displayed values", isExpanded: Binding(
+                    get: { expandedModules.contains(id) },
+                    set: { expanded in
+                        if expanded { expandedModules.insert(id) }
+                        else { expandedModules.remove(id) }
                     }
-                    Spacer(minLength: 0)
+                )) {
+                    ScrollView(.horizontal) {
+                        HStack(spacing: ExperienceSpacing.small) {
+                            ForEach(model.availableComponents(for: id)) { component in
+                                MenuBarComponentChip(model: model, id: id, component: component)
+                            }
+                        }
+                        .padding(.vertical, 6)
+                    }
                 }
+                .font(.callout)
+                .padding(.leading, 24)
             }
         }
+        .padding(.vertical, 5)
         .accessibilityElement(children: .contain)
     }
 }

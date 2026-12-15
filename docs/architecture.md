@@ -327,11 +327,12 @@ is budgeted for, about 35 MB on the reference Mac — and the selected pane and 
 restored from preferences when it opens again.
 
 The Settings sidebar separates General, Menu Bar, Alerts, Privacy, and Advanced in a
-shared window. Everyday controls remain visible in grouped forms. Appearance, alert
-tuning, notification tools, diagnostics, command-line access, and removal use progressive
-disclosure without changing saved values. The Dashboard layout editor opens in a sheet;
-its live card tree exists only while that sheet is presented. Live alert and energy
-status remain leaf views so sampling does not rebuild their surrounding forms.
+shared window. A consistent page heading and grouped form rows align labels with native
+controls. Appearance, alert editing, command-line setup, and the Dashboard layout editor
+open focused sheets. Module component choices and maintenance use progressive disclosure
+without changing saved values. The Dashboard's live card tree exists only while its editor
+is presented. Live alert and energy status remain leaf views so sampling does not rebuild
+the surrounding forms.
 
 What's New is keyed by version. `ReleaseHighlights` maps a marketing version to the two or
 three things worth telling someone about, and the window shows the running build's entry;

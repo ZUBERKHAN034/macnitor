@@ -46,13 +46,13 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             }
         }
 
-        var tint: Color {
+        var subtitle: String {
             switch self {
-            case .general: .gray
-            case .modules: .blue
-            case .alerts: .red
-            case .privacy: .blue
-            case .advanced: .gray
+            case .general: String(localized: "Make Macnitor feel at home on your Mac.")
+            case .modules: String(localized: "Choose what you see at a glance.")
+            case .alerts: String(localized: "Know when your Mac needs attention.")
+            case .privacy: String(localized: "Your readings stay on your Mac.")
+            case .advanced: String(localized: "Monitoring, automation, and maintenance.")
             }
         }
     }
@@ -63,8 +63,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private var navigation: SettingsNavigationState?
 
-    private static let initialContentSize = NSSize(width: 760, height: 540)
-    private static let minimumContentSize = NSSize(width: 680, height: 460)
+    private static let initialContentSize = NSSize(width: 860, height: 640)
+    private static let minimumContentSize = NSSize(width: 780, height: 560)
     private static let frameAutosaveName = "mectrics.settings"
     private static let selectedPaneKey = "settings.selectedPane"
 
@@ -87,7 +87,6 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
         if let pane {
             navigation?.selectedPane = pane
-            window?.title = pane.title
             defaults.set(pane.rawValue, forKey: Self.selectedPaneKey)
         }
         clampToVisibleScreen()
@@ -124,12 +123,13 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             defer: false
         )
         window.contentViewController = host
-        window.title = initialPane.title
+        window.title = String(localized: "Settings")
         window.isReleasedWhenClosed = false
         window.contentMinSize = Self.minimumContentSize
         window.delegate = self
         window.titleVisibility = .visible
-        window.titlebarSeparatorStyle = .automatic
+        window.titlebarSeparatorStyle = .none
+        window.toolbarStyle = .unified
         window.standardWindowButton(.miniaturizeButton)?.isEnabled = false
         window.standardWindowButton(.zoomButton)?.isEnabled = false
 
@@ -143,7 +143,6 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     private func selectionDidChange(to pane: Pane) {
         defaults.set(pane.rawValue, forKey: Self.selectedPaneKey)
-        window?.title = pane.title
     }
 
     @objc private func screenParametersDidChange() {
@@ -189,37 +188,56 @@ private struct SettingsNavigationView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $navigation.selectedPane) {
-                ForEach(SettingsWindowController.Pane.allCases) { pane in
-                    Label {
-                        Text(pane.title)
-                    } icon: {
-                        Image(systemName: pane.symbol)
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(.white)
-                            .frame(width: 25, height: 25)
-                            .background(pane.tint, in: RoundedRectangle(cornerRadius: 6))
-                            .accessibilityHidden(true)
+                Section {
+                    ForEach([SettingsWindowController.Pane.general, .modules, .alerts]) { pane in
+                        sidebarRow(pane)
                     }
-                    .padding(.vertical, 3)
-                    .tag(pane)
+                }
+                Section {
+                    ForEach([SettingsWindowController.Pane.privacy, .advanced]) { pane in
+                        sidebarRow(pane)
+                    }
                 }
             }
             .listStyle(.sidebar)
-            .navigationSplitViewColumnWidth(min: 180, ideal: 190, max: 200)
+            .navigationSplitViewColumnWidth(min: 190, ideal: 200, max: 220)
             .accessibilityLabel(
                 Text(String(localized: "settings.accessibility.sections", defaultValue: "Settings sections"))
             )
             .toolbar(removing: .sidebarToggle)
         } detail: {
-            paneContent(for: navigation.selectedPane)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .navigationTitle(navigation.selectedPane.title)
-                .toggleStyle(.switch)
+            VStack(spacing: 0) {
+                SettingsPageHeader(
+                    title: navigation.selectedPane.title,
+                    subtitle: navigation.selectedPane.subtitle
+                )
+                paneContent(for: navigation.selectedPane)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .scrollContentBackground(.hidden)
+                    .controlSize(.regular)
+            }
+            .frame(maxWidth: 700, maxHeight: .infinity, alignment: .top)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .navigationTitle(Text("Settings"))
         }
         .navigationSplitViewStyle(.balanced)
         .onChange(of: navigation.selectedPane) { _, pane in
             onSelectionChanged(pane)
         }
+    }
+
+    private func sidebarRow(_ pane: SettingsWindowController.Pane) -> some View {
+        Label {
+            Text(pane.title).font(.system(size: 13, weight: .medium))
+        } icon: {
+            Image(systemName: pane.symbol)
+                .font(.system(size: 15, weight: .regular))
+                .frame(width: 22, height: 22)
+                .accessibilityHidden(true)
+        }
+        .padding(.vertical, 3)
+        .tag(pane)
     }
 
     private func paneContent(for pane: SettingsWindowController.Pane) -> AnyView {
