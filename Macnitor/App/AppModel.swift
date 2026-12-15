@@ -761,9 +761,15 @@ final class AppModel {
         self.hasCompletedOnboarding =
             defaults.integer(forKey: Self.onboardingVersionKey) >= Self.currentOnboardingVersion
         self.accentChoice = AccentChoice(rawValue: defaults.string(forKey: Self.accentKey) ?? "") ?? .green
+        let defaultDashboardAppearance: DashboardAppearance
+        if #available(macOS 26.0, *) {
+            defaultDashboardAppearance = .liquidGlass
+        } else {
+            defaultDashboardAppearance = .regular
+        }
         self.dashboardAppearance = DashboardAppearance(
             rawValue: defaults.string(forKey: Self.dashboardAppearanceKey) ?? ""
-        ) ?? .regular
+        ) ?? defaultDashboardAppearance
         let savedDashboardOpacity = defaults.object(forKey: Self.dashboardBackgroundOpacityKey) as? Double
             ?? DashboardAppearance.defaultBackgroundOpacity
         self.dashboardBackgroundOpacity = Self.clampedDashboardBackgroundOpacity(savedDashboardOpacity)
