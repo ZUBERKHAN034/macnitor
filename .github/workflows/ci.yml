@@ -13,7 +13,7 @@ concurrency:
 jobs:
   engine:
     name: MetricsKit (SwiftPM)
-    runs-on: macos-15
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v7
 
@@ -31,7 +31,7 @@ jobs:
   app:
     name: Macnitor.app (xcodebuild)
     # Xcode 26 compiles the native SwiftUI glassEffect path used by Liquid Glass.
-    runs-on: macos-26
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v7
 
