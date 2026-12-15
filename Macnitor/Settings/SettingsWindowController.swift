@@ -1,4 +1,5 @@
 import AppKit
+import Observation
 import SwiftUI
 
 /// Settings closes with Escape like a native preferences window.
@@ -8,38 +9,54 @@ private final class SettingsWindow: NSWindow {
     }
 }
 
-/// Owns the settings window. Managed manually because this menu bar app has no SwiftUI
-/// scenes. The window behaves like a regular Mac preferences window: it has a useful
-/// centered initial size, restores its pane and frame, and remains resizable.
+/// Owns the Settings window and its fixed, task-based sidebar navigation.
 @MainActor
 final class SettingsWindowController: NSObject, NSWindowDelegate {
-    enum Pane: Int {
+    enum Pane: Int, CaseIterable, Identifiable {
         case general = 0
         case modules = 1
         case alerts = 2
         case privacy = 3
         case advanced = 4
+
+        var id: Int { rawValue }
+
+        var title: String {
+            switch self {
+            case .general:
+                String(localized: "settings.tab.general", defaultValue: "General")
+            case .modules:
+                String(localized: "settings.tab.modules", defaultValue: "Modules")
+            case .alerts:
+                String(localized: "settings.tab.alerts", defaultValue: "Alerts")
+            case .privacy:
+                String(localized: "settings.tab.privacy", defaultValue: "Privacy")
+            case .advanced:
+                String(localized: "settings.tab.advanced", defaultValue: "Advanced")
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .general: "gearshape"
+            case .modules: "square.grid.2x2"
+            case .alerts: "bell.badge"
+            case .privacy: "hand.raised"
+            case .advanced: "slider.horizontal.3"
+            }
+        }
     }
 
     private let model: AppModel
     private let dock: DockPresence
-    private var window: NSWindow?
-    private weak var tabController: SettingsTabViewController?
     private let defaults = UserDefaults.standard
+    private var window: NSWindow?
+    private var navigation: SettingsNavigationState?
 
-    // One size for every pane: switching tabs should move the selection, not the
-    // window. The user's own resize is still restored from the frame autosave.
-    private static let initialContentSize = NSSize(width: 620, height: 540)
-    private static let minimumContentSize = NSSize(width: 560, height: 460)
-    // Keep the autosave key so existing installs retain their Settings window position.
+    private static let initialContentSize = NSSize(width: 760, height: 540)
+    private static let minimumContentSize = NSSize(width: 680, height: 460)
     private static let frameAutosaveName = "mectrics.settings"
     private static let selectedPaneKey = "settings.selectedPane"
-    private static let toolbarIdentifier = NSToolbar.Identifier("macnitor.settings.toolbar")
-    private static let generalIdentifier = NSToolbarItem.Identifier("macnitor.settings.general")
-    private static let modulesIdentifier = NSToolbarItem.Identifier("macnitor.settings.modules")
-    private static let alertsIdentifier = NSToolbarItem.Identifier("macnitor.settings.alerts")
-    private static let privacyIdentifier = NSToolbarItem.Identifier("macnitor.settings.privacy")
-    private static let advancedIdentifier = NSToolbarItem.Identifier("macnitor.settings.advanced")
 
     init(model: AppModel, dock: DockPresence) {
         self.model = model
@@ -51,12 +68,6 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             name: NSApplication.didChangeScreenParametersNotification,
             object: nil
         )
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(toolbarItemWasRemoved(_:)),
-            name: NSToolbar.didRemoveItemNotification,
-            object: nil
-        )
     }
 
     func show(pane: Pane? = nil) {
@@ -64,149 +75,69 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         if window == nil {
             window = makeWindow()
         }
-        if let pane, let tabs = tabController {
-            tabs.selectedTabViewItemIndex = pane.rawValue
-            window?.toolbar?.selectedItemIdentifier = Self.toolbarIdentifiers[pane.rawValue]
+        if let pane {
+            navigation?.selectedPane = pane
+            window?.title = pane.title
+            defaults.set(pane.rawValue, forKey: Self.selectedPaneKey)
         }
         clampToVisibleScreen()
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
         window?.clearInitialFocus()
-        if let tabs = window?.contentViewController as? NSTabViewController,
-           tabs.tabViewItems.indices.contains(tabs.selectedTabViewItemIndex) {
-            window?.title = tabs.tabViewItems[tabs.selectedTabViewItemIndex].label
-        }
     }
 
     func windowWillClose(_ notification: Notification) {
         dock.windowWillClose(self)
-        // Settings is the app's heaviest surface: a SwiftUI window's working set is most
-        // of the footprint a menu bar agent is budgeted for. Dropping it on close returns
-        // that memory instead of carrying it for the rest of the session; the pane and the
-        // frame are restored from preferences when it is opened again.
+        // Drop the SwiftUI tree so settings stops observing the model while closed.
         window = nil
-        tabController = nil
+        navigation = nil
     }
 
     private func makeWindow() -> NSWindow {
-        let tabs = SettingsTabViewController()
-        tabs.tabStyle = .unspecified
-        tabs.loadView()
-        tabs.tabView.tabViewType = .noTabsNoBorder
-        tabs.addTabViewItem(makeTab(
-            GeneralSettingsTab(model: model),
-            label: String(localized: "settings.tab.general", defaultValue: "General"),
-            symbol: "gearshape"
-        ))
-        tabs.addTabViewItem(makeTab(
-            MenuBarBuilderView(model: model),
-            label: String(localized: "settings.tab.modules", defaultValue: "Modules"),
-            symbol: "square.grid.2x2"
-        ))
-        tabs.addTabViewItem(makeTab(
-            AlertsSettingsTab(model: model),
-            label: String(localized: "settings.tab.alerts", defaultValue: "Alerts"),
-            symbol: "bell.badge"
-        ))
-        tabs.addTabViewItem(makeTab(
-            PrivacySettingsTab(model: model),
-            label: String(localized: "settings.tab.privacy", defaultValue: "Privacy"),
-            symbol: "hand.raised"
-        ))
-        tabs.addTabViewItem(makeTab(
-            AdvancedSettingsTab(model: model),
-            label: String(localized: "settings.tab.advanced", defaultValue: "Advanced"),
-            symbol: "slider.horizontal.3"
-        ))
-        // The window toolbar is the only pane switcher; keep the content tab view
-        // borderless and hidden from layout.
-        tabs.tabView.tabViewType = .noTabsNoBorder
+        let savedIndex = defaults.integer(forKey: Self.selectedPaneKey)
+        let initialPane = Pane(rawValue: savedIndex) ?? .general
+        let navigation = SettingsNavigationState(selectedPane: initialPane)
+        self.navigation = navigation
 
-        let selectedPane = min(
-            max(defaults.integer(forKey: Self.selectedPaneKey), 0),
-            tabs.tabViewItems.count - 1
+        let host = NSHostingController(
+            rootView: SettingsNavigationView(model: model, navigation: navigation) { [weak self] pane in
+                self?.selectionDidChange(to: pane)
+            }
+            .quietFocusRing()
         )
-        tabs.selectedTabViewItemIndex = selectedPane
-        tabController = tabs
+        host.sizingOptions = []
 
-        let window = SettingsWindow(contentViewController: tabs)
-        window.styleMask = [.titled, .closable, .resizable]
-        window.title = tabs.tabViewItems[selectedPane].label
+        let window = SettingsWindow(
+            contentRect: NSRect(origin: .zero, size: Self.initialContentSize),
+            styleMask: [.titled, .closable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.contentViewController = host
+        window.title = initialPane.title
         window.isReleasedWhenClosed = false
         window.contentMinSize = Self.minimumContentSize
-        window.setContentSize(Self.initialContentSize)
         window.delegate = self
         window.titleVisibility = .visible
         window.titlebarSeparatorStyle = .automatic
         window.standardWindowButton(.miniaturizeButton)?.isEnabled = false
         window.standardWindowButton(.zoomButton)?.isEnabled = false
-        let toolbar = NSToolbar(identifier: Self.toolbarIdentifier)
-        toolbar.delegate = self
-        toolbar.displayMode = .iconAndLabel
-        toolbar.allowsUserCustomization = false
-        toolbar.autosavesConfiguration = false
-        toolbar.selectedItemIdentifier = Self.toolbarIdentifiers[selectedPane]
-        window.toolbar = toolbar
 
         let restored = window.setFrameUsingName(Self.frameAutosaveName)
         window.setFrameAutosaveName(Self.frameAutosaveName)
         if !restored {
             window.center()
         }
-
-        tabs.onSelectionChanged = { [weak window] index in
-            guard let window,
-                  tabs.tabViewItems.indices.contains(index) else { return }
-            UserDefaults.standard.set(index, forKey: Self.selectedPaneKey)
-            let title = tabs.tabViewItems[index].label
-            window.title = title
-            DispatchQueue.main.async { [weak window] in
-                window?.title = title
-            }
-        }
         return window
     }
 
-    @objc private func selectPane(_ sender: NSToolbarItem) {
-        guard let index = Self.toolbarIdentifiers.firstIndex(of: sender.itemIdentifier),
-              let tabs = tabController else { return }
-        tabs.selectedTabViewItemIndex = index
-        window?.toolbar?.selectedItemIdentifier = sender.itemIdentifier
-    }
-
-    private func makeTab(_ view: some View, label: String,
-                         symbol: String) -> NSTabViewItem {
-        let host = NSHostingController(rootView: view.quietFocusRing())
-        // The window owns sizing. SwiftUI fills the available content area without
-        // trying to resize the AppKit window as live metric values change.
-        host.sizingOptions = []
-        host.title = label
-        let item = NSTabViewItem(viewController: host)
-        item.label = label
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
-        return item
+    private func selectionDidChange(to pane: Pane) {
+        defaults.set(pane.rawValue, forKey: Self.selectedPaneKey)
+        window?.title = pane.title
     }
 
     @objc private func screenParametersDidChange() {
         clampToVisibleScreen()
-    }
-
-    /// AppKit exposes a Remove accessibility action even for a noncustomizable
-    /// toolbar. Restore any pane item immediately so keyboard and assistive
-    /// technology cannot accidentally make Settings navigation incomplete.
-    @objc private func toolbarItemWasRemoved(_ notification: Notification) {
-        guard let toolbar = notification.object as? NSToolbar,
-              toolbar.identifier == Self.toolbarIdentifier else { return }
-        DispatchQueue.main.async {
-            let current = Set(toolbar.items.map(\.itemIdentifier))
-            for (index, identifier) in Self.toolbarIdentifiers.enumerated()
-                where !current.contains(identifier) {
-                toolbar.insertItem(
-                    withItemIdentifier: identifier,
-                    at: min(index, toolbar.items.count)
-                )
-            }
-        }
     }
 
     /// Keeps a restored window fully reachable after a display is removed or changed.
@@ -229,64 +160,65 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 }
 
-extension SettingsWindowController: NSToolbarDelegate {
-    private static var toolbarIdentifiers: [NSToolbarItem.Identifier] {
-        [generalIdentifier, modulesIdentifier, alertsIdentifier, privacyIdentifier, advancedIdentifier]
-    }
+@MainActor
+@Observable
+private final class SettingsNavigationState {
+    var selectedPane: SettingsWindowController.Pane
 
-    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        Self.toolbarIdentifiers
+    init(selectedPane: SettingsWindowController.Pane) {
+        self.selectedPane = selectedPane
     }
+}
 
-    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        Self.toolbarIdentifiers
-    }
+@MainActor
+private struct SettingsNavigationView: View {
+    @Bindable var navigation: SettingsNavigationState
+    let model: AppModel
+    let onSelectionChanged: (SettingsWindowController.Pane) -> Void
 
-    func toolbarSelectableItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        Self.toolbarIdentifiers
-    }
-
-    func toolbar(
-        _ toolbar: NSToolbar,
-        itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
-        willBeInsertedIntoToolbar flag: Bool
-    ) -> NSToolbarItem? {
-        guard let index = Self.toolbarIdentifiers.firstIndex(of: itemIdentifier) else {
-            return nil
+    var body: some View {
+        NavigationSplitView {
+            List(selection: $navigation.selectedPane) {
+                ForEach(SettingsWindowController.Pane.allCases) { pane in
+                    Label(pane.title, systemImage: pane.symbol)
+                        .tag(pane)
+                }
+            }
+            .listStyle(.sidebar)
+            .navigationSplitViewColumnWidth(min: 180, ideal: 190, max: 200)
+            .accessibilityLabel(
+                Text(String(localized: "settings.accessibility.sections", defaultValue: "Settings sections"))
+            )
+            .toolbar(removing: .sidebarToggle)
+        } detail: {
+            paneContent
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        let labels = [
-            String(localized: "settings.tab.general", defaultValue: "General"),
-            String(localized: "settings.tab.modules", defaultValue: "Modules"),
-            String(localized: "settings.tab.alerts", defaultValue: "Alerts"),
-            String(localized: "settings.tab.privacy", defaultValue: "Privacy"),
-            String(localized: "settings.tab.advanced", defaultValue: "Advanced")
-        ]
-        let symbols = ["gearshape", "square.grid.2x2", "bell.badge", "hand.raised", "slider.horizontal.3"]
-        let item = NSToolbarItem(itemIdentifier: itemIdentifier)
-        item.label = labels[index]
-        item.paletteLabel = labels[index]
-        item.image = NSImage(
-            systemSymbolName: symbols[index],
-            accessibilityDescription: labels[index]
-        )
-        item.target = self
-        item.action = #selector(selectPane(_:))
-        return item
+        .navigationSplitViewStyle(.balanced)
+        .onChange(of: navigation.selectedPane) { _, pane in
+            onSelectionChanged(pane)
+        }
+    }
+
+    @ViewBuilder
+    private var paneContent: some View {
+        switch navigation.selectedPane {
+        case .general:
+            GeneralSettingsTab(model: model)
+        case .modules:
+            MenuBarBuilderView(model: model)
+        case .alerts:
+            AlertsSettingsTab(model: model)
+        case .privacy:
+            PrivacySettingsTab(model: model)
+        case .advanced:
+            AdvancedSettingsTab(model: model)
+        }
     }
 }
 
 private extension NSRect {
     var area: CGFloat {
         isNull ? 0 : width * height
-    }
-}
-
-/// Keeps the window title and persisted selection in sync with the selected tab.
-private final class SettingsTabViewController: NSTabViewController {
-    var onSelectionChanged: ((Int) -> Void)?
-
-    override func tabView(_ tabView: NSTabView, didSelect tabViewItem: NSTabViewItem?) {
-        super.tabView(tabView, didSelect: tabViewItem)
-        onSelectionChanged?(selectedTabViewItemIndex)
     }
 }

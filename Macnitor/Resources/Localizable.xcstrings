@@ -17102,6 +17102,18 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "高级" } }
       }
     },
+    "settings.accessibility.sections": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": { "stringUnit": { "state": "new", "value": "Settings sections" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Secciones de ajustes" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Sections des réglages" } },
+        "pt-BR": { "stringUnit": { "state": "translated", "value": "Seções dos ajustes" } },
+        "ru": { "stringUnit": { "state": "translated", "value": "Разделы настроек" } },
+        "tr": { "stringUnit": { "state": "translated", "value": "Ayar bölümleri" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "设置分区" } }
+      }
+    },
     "Show module icons": {
       "localizations": {
         "ru": {
