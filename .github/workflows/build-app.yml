@@ -78,6 +78,12 @@ jobs:
               awk '/cmd LC_RPATH/{getline; getline; print $2}' | \
               grep -Fx '@executable_path/../Frameworks'
           done
+          # Debug builds can contain preview and debug dylibs inside each bundle.
+          # Sign these nested code objects before signing their enclosing bundles.
+          for binary in "$app"/Contents/MacOS/*.dylib "$app"/Contents/PlugIns/*.appex/Contents/MacOS/*.dylib; do
+            [ -f "$binary" ] || continue
+            codesign --force --sign - "$binary"
+          done
           codesign --force --sign - "$app/Contents/Helpers/macnitor"
           codesign --force --sign - "$app/Contents/PlugIns/MacnitorWidget.appex"
           codesign --force --sign - "$app/Contents/Frameworks/Sparkle.framework"
