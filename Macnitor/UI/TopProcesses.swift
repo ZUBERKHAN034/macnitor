@@ -37,9 +37,9 @@ enum TopProcesses {
         }
     }
 
-    static func openActivityMonitor() {
-        let url = URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app")
-        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+    @MainActor
+    static func openActivityMonitor(for mode: Mode) {
+        ActivityMonitorLauncher.open(tab: mode == .cpu ? .cpu : .memory)
     }
 
     private static func run(_ path: String, _ arguments: [String]) async -> String? {
@@ -105,7 +105,7 @@ struct TopProcessesView: View {
                 VStack(alignment: .leading, spacing: ExperienceSpacing.xSmall) {
                     ForEach(entries) { entry in
                         Button {
-                            TopProcesses.openActivityMonitor()
+                            TopProcesses.openActivityMonitor(for: mode)
                         } label: {
                             HStack {
                                 Text(entry.name)

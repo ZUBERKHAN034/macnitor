@@ -64,6 +64,17 @@ final class ApplicationRouteTests: XCTestCase {
         XCTAssertNil(ApplicationRoute(url: URL(string: "macnitor://metric/cpu%2Falerts")!))
     }
 
+    func testActivityMonitorTabsMatchTheMetric() {
+        XCTAssertEqual(ActivityMonitorTab(metricID: .cpu)?.rawValue, 0)
+        XCTAssertEqual(ActivityMonitorTab(metricID: .memory)?.rawValue, 1)
+        XCTAssertEqual(ActivityMonitorTab(metricID: .battery)?.rawValue, 2)
+        XCTAssertEqual(ActivityMonitorTab(metricID: .disk)?.rawValue, 3)
+        XCTAssertEqual(ActivityMonitorTab(metricID: .network)?.rawValue, 4)
+        XCTAssertEqual(ActivityMonitorTab(metricID: .gpu), .cpu)
+        XCTAssertNil(ActivityMonitorTab(metricID: .sensors))
+        XCTAssertNil(ActivityMonitorTab(metricID: .fans))
+    }
+
     func testContextualActionsStayRestrainedAndMetricSpecific() {
         XCTAssertEqual(
             MetricContextualAction.actions(for: .cpu, hasLocalAddress: false),

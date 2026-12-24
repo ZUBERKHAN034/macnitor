@@ -307,6 +307,14 @@ behavior opens the Dashboard from a module.
 
 ## Windows and the Dock
 
+Activity Monitor actions carry the originating metric: CPU and GPU open its CPU tab,
+Memory opens Memory, and Network opens Network. Top-process rows use their list's
+metric as well. The launcher asks Activity Monitor to quit, waits up to three seconds,
+then writes its undocumented `SelectedTab` preference before reopening it. If it does
+not exit, the launcher only brings it forward; it never force-quits it or writes the
+preference while it is running. Repeated clicks during the wait share one launch task.
+Battery and Disk retain their existing System Settings destinations.
+
 Macnitor is an `LSUIElement` agent: it launches with no Dock icon and no main window. It
 becomes a regular application only while one of its own standard windows is on screen —
 Settings, the Attention Log, Diagnostics, a metric detail, About, What's New, onboarding —

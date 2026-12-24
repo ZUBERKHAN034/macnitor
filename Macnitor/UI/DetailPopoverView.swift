@@ -216,6 +216,7 @@ struct DetailPopoverView: View {
                 ) {
                     let succeeded = MetricContextualActionRunner.run(
                         action,
+                        metricID: moduleID,
                         localAddress: localAddress
                     )
                     copyConfirmationVisible =

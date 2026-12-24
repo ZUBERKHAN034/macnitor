@@ -239,7 +239,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
 
     private func togglePopover(for id: MetricID) {
         if id == .memory {
-            MetricContextualActionRunner.run(.activityMonitor)
+            _ = MetricContextualActionRunner.run(.activityMonitor, metricID: id)
             return
         }
         // Anchor on the module's first item (a module can have several).
