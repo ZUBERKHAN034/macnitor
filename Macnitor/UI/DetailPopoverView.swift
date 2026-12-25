@@ -13,11 +13,12 @@ struct DetailPopoverView: View {
     /// somewhere behind the popover they are looking at.
     var recoveryPlacement: MenuBarPlacement = .ownItems
     /// Outer width, padding included. The dashboard hosts this view at its own width.
-    var width: CGFloat = 290
+    var width: CGFloat = 320
     /// Set for standalone menu-bar detail popovers. Detail windows leave this unset.
     var dashboardAppearance: DashboardAppearance?
     var dashboardBackgroundOpacity = DashboardAppearance.defaultBackgroundOpacity
     @State private var copyConfirmationVisible = false
+    @State private var visibilitySource = UUID()
 
     private var sample: MetricSample? { model.latest[moduleID] }
     private var state: MetricDataState {
@@ -28,27 +29,25 @@ struct DetailPopoverView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: ExperienceSpacing.small) {
+        VStack(alignment: .leading, spacing: 12) {
             header
-            Divider()
-            if sample == nil {
-                MetricEmptyState(
-                    state: state,
-                    actionTitle: recoveryActionTitle,
-                    action: recoveryAction
-                )
-            } else {
-                if state != .live {
-                    InlineNotice(
-                        state: state,
-                        actionTitle: recoveryActionTitle,
-                        action: recoveryAction
-                    )
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: 10) {
+                    if sample == nil {
+                        MetricEmptyState(state: state, actionTitle: recoveryActionTitle, action: recoveryAction)
+                    } else {
+                        if state != .live {
+                            InlineNotice(state: state, actionTitle: recoveryActionTitle, action: recoveryAction)
+                        }
+                        metricContent
+                    }
                 }
-                metricContent
+                .padding(.bottom, 2)
             }
+            .scrollIndicators(.hidden)
+            .frame(maxHeight: 470)
+            .fixedSize(horizontal: false, vertical: true)
             if !contextualActions.isEmpty {
-                Divider()
                 contextualActionButtons
             }
             if showsGlobalActions {
@@ -56,137 +55,250 @@ struct DetailPopoverView: View {
                 footer
             }
         }
-        .padding(ExperienceSpacing.medium)
+        .padding(12)
         .frame(width: width)
         .background {
             if let dashboardAppearance {
-                DashboardCardBackground(
-                    fillOpacity: dashboardBackgroundOpacity,
-                    appearance: dashboardAppearance
-                )
+                DashboardCardBackground(fillOpacity: dashboardBackgroundOpacity, appearance: dashboardAppearance)
             }
         }
+        .onAppear { model.setGPUDetailVisible(moduleID == .cpu && model.supportsGPUDetails, source: visibilitySource) }
+        .onChange(of: moduleID) { _, id in
+            model.setGPUDetailVisible(id == .cpu && model.supportsGPUDetails, source: visibilitySource)
+        }
+        .onDisappear { model.setGPUDetailVisible(false, source: visibilitySource) }
+    }
+
+    private var usageTitle: String {
+        String(localized: "detail.usage", defaultValue: "Usage")
     }
 
     @ViewBuilder
     private var metricContent: some View {
-        if moduleID == .disk {
-            CapacityBarView(
-                used: sample?.detail["used"] ?? 0,
-                purgeable: sample?.detail["purgeable"] ?? 0,
-                total: sample?.detail["total"] ?? 0,
-                accent: model.accentColor
-            )
-        } else if moduleID != .battery {
-            SparklineView(
-                values: model.history(moduleID, count: 60),
-                accent: model.accentColor,
-                scaleFloor: SparklineScale.floor(for: moduleID)
-            )
-            .frame(height: 40)
-        }
-        if moduleID == .cpu {
-            CoreBarsView(values: coreValues, accent: model.accentColor)
-                .frame(height: 24)
-        }
-        detailRows
-        if moduleID == .cpu || moduleID == .memory {
-            TopProcessesView(
-                mode: moduleID == .cpu ? .cpu : .memory,
-                accent: model.accentColor
-            )
-            .padding(.top, ExperienceSpacing.xSmall)
+        switch moduleID {
+        case .cpu, .gpu:
+            MetricDetailSection(title: usageTitle) {
+                historyChart(moduleID)
+                MetricDetailFacts(rows: rows)
+            }
+            if moduleID == .cpu {
+                if !coreValues.isEmpty {
+                    MetricDetailSection(title: String(localized: "cpu.cores", defaultValue: "Cores"),
+                                        value: "\(coreValues.count)") {
+                        CoreBarsView(values: coreValues, accent: model.accentColor).frame(height: 42)
+                    }
+                }
+                if model.supportsGPUDetails { gpuSection }
+                processSection
+            }
+        case .memory:
+            MetricDetailSection(title: String(localized: "detail.composition", defaultValue: "Composition")) {
+                memoryComposition
+                MetricDetailFacts(rows: rows)
+            }
+            MetricDetailSection(title: usageTitle) { historyChart(.memory) }
+            processSection
+        case .disk:
+            MetricDetailSection(title: String(localized: "detail.capacity", defaultValue: "Capacity")) {
+                CapacityBarView(
+                    used: sample?.detail["used"] ?? 0,
+                    purgeable: sample?.detail["purgeable"] ?? 0,
+                    total: sample?.detail["total"] ?? 0,
+                    accent: model.accentColor
+                )
+                MetricDetailFacts(rows: diskCapacityRows, columns: 3)
+                if let purgeable = sample?.detail["purgeable"], purgeable > 0 {
+                    fact(String(localized: "disk.purgeable", defaultValue: "Purgeable"), MetricFormat.storageBytes(purgeable))
+                }
+            }
+            if sample?.detail["readRate"] != nil || sample?.detail["writeRate"] != nil {
+                MetricDetailSection(title: String(localized: "detail.activity", defaultValue: "Activity")) {
+                    ratePanel(String(localized: "disk.read", defaultValue: "Read"), key: "readRate", color: model.accentColor)
+                    Divider()
+                    ratePanel(String(localized: "disk.write", defaultValue: "Write"), key: "writeRate", color: .orange)
+                }
+            }
+        case .network:
+            MetricDetailSection(title: String(localized: "detail.activity", defaultValue: "Activity")) {
+                ratePanel(String(localized: "net.down", defaultValue: "Download"), key: "down", color: model.accentColor)
+                Divider()
+                ratePanel(String(localized: "net.up", defaultValue: "Upload"), key: "up", color: .orange)
+            }
+            MetricDetailSection(title: String(localized: "detail.connection", defaultValue: "Connection")) {
+                if let name = model.duoBarNetworkName, !name.isEmpty {
+                    fact(String(localized: "Wi-Fi"), name)
+                }
+                ForEach(Array(rows.dropFirst(2)), id: \.0) { fact($0.0, $0.1) }
+            }
+        case .battery:
+            MetricDetailSection {
+                HStack(spacing: 14) {
+                    batteryGauge
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(batteryStatus.localizedName).font(.system(size: 13, weight: .semibold))
+                        if let label = batteryStatus.estimateLabel {
+                            Text(label).font(.caption).foregroundStyle(.secondary)
+                            Text(batteryStatus.estimate(in: sample?.detail ?? [:]).map {
+                                DashboardFormat.duration(minutes: $0)
+                            } ?? String(localized: "battery.calculating", defaultValue: "Calculating…"))
+                            .font(.system(size: 20, weight: .medium).monospacedDigit())
+                        }
+                    }
+                }
+                Divider()
+                fact(String(localized: "battery.powerSource", defaultValue: "Power Source"),
+                     batteryStatus == .onBattery
+                        ? MetricID.battery.localizedName
+                        : String(localized: "battery.powerAdapter", defaultValue: "Power Adapter"))
+                if let watts = sample?.detail["powerWatts"] {
+                    fact(String(localized: "battery.power", defaultValue: "Power"), String(format: "%.1f W", watts))
+                }
+            }
+            MetricDetailSection(title: usageTitle) { historyChart(.battery) }
+            MetricDetailSection(title: String(localized: "battery.health", defaultValue: "Health")) {
+                MetricDetailFacts(rows: rows.filter { $0.0 != String(localized: "battery.status", defaultValue: "Status") && $0.0 != batteryStatus.estimateLabel })
+            }
+        case .fans, .sensors:
+            MetricDetailSection(title: String(localized: "detail.activity", defaultValue: "Activity")) {
+                MetricDetailChart(samples: model.historySamples(moduleID, count: 90), color: model.accentColor,
+                                  floor: moduleID == .fans ? 1000 : 100,
+                                  format: { moduleID == .fans ? String(format: "%.0f RPM", $0) : String(format: "%.0f°C", $0) })
+            }
+            MetricDetailSection { MetricDetailFacts(rows: rows) }
         }
     }
 
-    /// Per-core usage fractions for the CPU core bars.
+    private var batteryStatus: BatteryPowerStatus {
+        BatteryPowerStatus.resolve(sample?.detail ?? [:], isOnBattery: model.isOnBattery)
+    }
+
+    private var batteryGauge: some View {
+        HStack(spacing: 2) {
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 6).strokeBorder(.secondary.opacity(0.5), lineWidth: 1.5)
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(model.accentColor)
+                    .frame(width: 58 * min(max(sample?.value ?? 0, 0), 1))
+                    .padding(4)
+                if batteryStatus == .charging {
+                    Image(systemName: "bolt.fill").font(.system(size: 19, weight: .bold))
+                        .foregroundStyle(.primary).frame(maxWidth: .infinity)
+                }
+            }
+            .frame(width: 66, height: 30)
+            Capsule().fill(.secondary.opacity(0.5)).frame(width: 3, height: 11)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var gpuSection: some View {
+        MetricDetailSection(title: MetricID.gpu.localizedName,
+                            value: MetricDetailReadings.value(model.latest[.gpu], key: nil) { MetricFormat.percent($0, decimals: 0) }) {
+            if model.metricState(for: .gpu, isEnabled: true) != .live {
+                MetricStatusBadge(state: model.metricState(for: .gpu, isEnabled: true))
+            }
+            historyChart(.gpu)
+            MetricDetailFacts(rows: gpuRows)
+        }
+    }
+
+    private var gpuRows: [(String, String)] {
+        var result: [(String, String)] = []
+        if let memory = model.latest[.gpu]?.detail["inUseMemory"] {
+            result.append((String(localized: "gpu.memory", defaultValue: "In-use memory"), MetricFormat.bytes(memory)))
+        }
+        if let temperature = model.temperature(for: .gpu) {
+            result.append((String(localized: "gpu.temperature", defaultValue: "Temperature"), String(format: "%.1f°C", temperature)))
+        }
+        return result
+    }
+
+    private var processSection: some View {
+        MetricDetailSection {
+            TopProcessesView(mode: moduleID == .cpu ? .cpu : .memory, accent: model.accentColor)
+        }
+    }
+
+    private func historyChart(_ id: MetricID) -> some View {
+        MetricDetailChart(samples: model.historySamples(id, count: 90), color: model.accentColor)
+    }
+
+    private func ratePanel(_ title: String, key: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Circle().fill(color).frame(width: 6, height: 6).accessibilityHidden(true)
+                Text(title).font(.system(size: 11)).foregroundStyle(.secondary)
+                Spacer()
+                Text(MetricDetailReadings.value(sample, key: key, format: MetricFormat.bytesPerSecond))
+                    .font(.system(size: 14, weight: .semibold).monospacedDigit())
+            }
+            MetricDetailChart(samples: model.historySamples(moduleID, count: 90), key: key,
+                              color: color, floor: SparklineScale.networkFloor,
+                              format: MetricFormat.bytesPerSecond)
+        }
+    }
+
+    private func fact(_ title: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title).foregroundStyle(.secondary)
+            Spacer(minLength: 10)
+            Text(value).monospacedDigit().multilineTextAlignment(.trailing).textSelection(.enabled)
+        }
+        .font(.system(size: 11))
+    }
+
+    private var memoryComposition: some View {
+        let detail = sample?.detail ?? [:]
+        let total = max(detail["total"] ?? 0, 1)
+        let segments = ["active", "wired", "compressed"]
+        return GeometryReader { geometry in
+            HStack(spacing: 1) {
+                ForEach(Array(segments.enumerated()), id: \.offset) { index, key in
+                    Rectangle().fill(model.accentColor.opacity(1 - Double(index) * 0.25))
+                        .frame(width: max(0, geometry.size.width * min(max((detail[key] ?? 0) / total, 0), 1)))
+                }
+                Spacer(minLength: 0)
+            }
+            .background(.primary.opacity(0.08))
+            .clipShape(Capsule())
+        }
+        .frame(height: 8)
+        .accessibilityHidden(true)
+    }
+
     private var coreValues: [Double] {
-        guard let d = sample?.detail else { return [] }
-        let cores = Int(d["coreCount"] ?? 0)
-        return (0..<cores).compactMap { d["core\($0)"] }
+        guard let detail = sample?.detail else { return [] }
+        return (0..<Int(detail["coreCount"] ?? 0)).compactMap { detail["core\($0)"] }
     }
 
     private var header: some View {
-        HStack(spacing: ExperienceSpacing.small) {
+        HStack(spacing: 10) {
             Image(systemName: MetricSymbol.name(for: moduleID))
-                .font(.system(size: 12, weight: .medium))
+                .font(.system(size: 19, weight: .medium))
                 .foregroundStyle(model.accentColor)
-            Text(moduleID.localizedName)
-                .font(.headline)
-            Spacer()
-            VStack(alignment: .trailing, spacing: ExperienceSpacing.xSmall) {
-                HStack(spacing: ExperienceSpacing.small) {
-                    if sample != nil && (moduleID == .memory || moduleID == .disk) {
-                        headerRing
-                    }
-                    MetricValueText(
-                        label: moduleID.localizedName,
-                        value: primaryValueString,
-                        state: state
-                    )
-                }
-                if state != .live {
-                    MetricStatusBadge(state: state)
-                }
+                .frame(width: 38, height: 38)
+                .background(model.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 11))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(moduleID.localizedName).font(.system(size: 16, weight: .semibold))
+                if state != .live { MetricStatusBadge(state: state) }
             }
+            Spacer(minLength: 4)
+            Text(primaryValueString)
+                .font(.system(size: moduleID == .network ? 19 : 25, weight: .semibold, design: .rounded).monospacedDigit())
+                .lineLimit(1).minimumScaleFactor(0.7)
         }
-        .accessibilityElement(children: .contain)
-    }
-
-    /// Small usage donut next to the value for capacity-style modules.
-    private var headerRing: some View {
-        ZStack {
-            Circle().stroke(
-                .secondary.opacity(0.22),
-                lineWidth: ExperienceChart.ringStrokeWidth
-            )
-            Circle()
-                .trim(from: 0, to: min(max(sample?.value ?? 0, 0), 1))
-                .stroke(
-                    model.accentColor,
-                    style: StrokeStyle(
-                        lineWidth: ExperienceChart.ringStrokeWidth,
-                        lineCap: .round
-                    )
-                )
-                .rotationEffect(.degrees(-90))
-        }
-        .frame(width: 18, height: 18)
-    }
-
-    @ViewBuilder
-    private var detailRows: some View {
-        if moduleID == .disk {
-            DiskDetailSummary(
-                capacityRows: diskCapacityRows,
-                additionalRows: diskAdditionalRows
-            )
-        } else {
-            VStack(alignment: .leading, spacing: ExperienceSpacing.xSmall) {
-                ForEach(rows, id: \.0) { row in
-                    HStack {
-                        Text(row.0).foregroundStyle(.secondary)
-                        Spacer()
-                        Text(row.1).monospacedDigit()
-                    }
-                    .font(.callout)
-                }
-            }
-        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
     }
 
     private var diskCapacityRows: [(String, String)] {
-        guard let d = sample?.detail else { return [] }
+        guard sample != nil else { return [] }
         return [
-            (String(localized: "disk.used", defaultValue: "Used"), MetricFormat.storageBytes(d["used"] ?? 0)),
-            (String(localized: "disk.free", defaultValue: "Free"), MetricFormat.storageBytes(d["free"] ?? 0)),
-            (String(localized: "disk.total", defaultValue: "Total"), MetricFormat.storageBytes(d["total"] ?? 0))
+            (String(localized: "disk.used", defaultValue: "Used"), MetricDetailReadings.value(sample, key: "used", format: MetricFormat.storageBytes)),
+            (String(localized: "disk.free", defaultValue: "Free"), MetricDetailReadings.value(sample, key: "free", format: MetricFormat.storageBytes)),
+            (String(localized: "disk.total", defaultValue: "Total"), MetricDetailReadings.value(sample, key: "total", format: MetricFormat.storageBytes))
         ]
-    }
-
-    private var diskAdditionalRows: [(String, String)] {
-        let capacityLabels = Set(diskCapacityRows.map(\.0))
-        return rows.filter { !capacityLabels.contains($0.0) }
     }
 
     private var footer: some View {
@@ -291,7 +403,7 @@ struct DetailPopoverView: View {
         switch moduleID {
         case .cpu:
             var r: [(String, String)] = [
-                (String(localized: "cpu.cores", defaultValue: "Cores"), "\(Int(d["coreCount"] ?? 0))")
+                (String(localized: "cpu.cores", defaultValue: "Cores"), MetricDetailReadings.value(sample, key: "coreCount") { String(Int($0)) })
             ]
             let cores = Int(d["coreCount"] ?? 0)
             let perCore = (0..<cores).compactMap { d["core\($0)"] }
@@ -311,14 +423,15 @@ struct DetailPopoverView: View {
             return r
         case .memory:
             var r: [(String, String)] = [
-                (String(localized: "mem.used", defaultValue: "Used"), MetricFormat.bytes(d["used"] ?? 0)),
-                (String(localized: "mem.total", defaultValue: "Total"), MetricFormat.bytes(d["total"] ?? 0)),
-                (String(localized: "mem.wired", defaultValue: "Wired"), MetricFormat.bytes(d["wired"] ?? 0)),
-                (String(localized: "mem.compressed", defaultValue: "Compressed"), MetricFormat.bytes(d["compressed"] ?? 0)),
-                (String(localized: "mem.free", defaultValue: "Free"), MetricFormat.bytes(d["free"] ?? 0))
+                (String(localized: "mem.used", defaultValue: "Used"), MetricDetailReadings.value(sample, key: "used", format: MetricFormat.bytes)),
+                (String(localized: "mem.total", defaultValue: "Total"), MetricDetailReadings.value(sample, key: "total", format: MetricFormat.bytes)),
+                (String(localized: "mem.active", defaultValue: "Active"), MetricDetailReadings.value(sample, key: "active", format: MetricFormat.bytes)),
+                (String(localized: "mem.wired", defaultValue: "Wired"), MetricDetailReadings.value(sample, key: "wired", format: MetricFormat.bytes)),
+                (String(localized: "mem.compressed", defaultValue: "Compressed"), MetricDetailReadings.value(sample, key: "compressed", format: MetricFormat.bytes)),
+                (String(localized: "mem.free", defaultValue: "Free"), MetricDetailReadings.value(sample, key: "free", format: MetricFormat.bytes))
             ]
             if let swapTotal = d["swapTotal"], swapTotal > 0 {
-                let used = MetricFormat.bytes(d["swapUsed"] ?? 0)
+                let used = MetricDetailReadings.value(sample, key: "swapUsed", format: MetricFormat.bytes)
                 r.append((String(localized: "mem.swap", defaultValue: "Swap"),
                           "\(used) / \(MetricFormat.bytes(swapTotal))"))
             }
@@ -359,10 +472,10 @@ struct DetailPopoverView: View {
             return r
         case .network:
             var r: [(String, String)] = [
-                (String(localized: "net.down", defaultValue: "Download"), MetricFormat.bytesPerSecond(d["down"] ?? 0)),
-                (String(localized: "net.up", defaultValue: "Upload"), MetricFormat.bytesPerSecond(d["up"] ?? 0)),
-                (String(localized: "net.totalDown", defaultValue: "Total downloaded"), MetricFormat.bytes(d["downTotal"] ?? 0)),
-                (String(localized: "net.totalUp", defaultValue: "Total uploaded"), MetricFormat.bytes(d["upTotal"] ?? 0))
+                (String(localized: "net.down", defaultValue: "Download"), MetricDetailReadings.value(sample, key: "down", format: MetricFormat.bytesPerSecond)),
+                (String(localized: "net.up", defaultValue: "Upload"), MetricDetailReadings.value(sample, key: "up", format: MetricFormat.bytesPerSecond)),
+                (String(localized: "net.totalDown", defaultValue: "Total downloaded"), MetricDetailReadings.value(sample, key: "downTotal", format: MetricFormat.bytes)),
+                (String(localized: "net.totalUp", defaultValue: "Total uploaded"), MetricDetailReadings.value(sample, key: "upTotal", format: MetricFormat.bytes))
             ]
             if let info = NetworkInfo.primaryIPv4() {
                 r.append((String(localized: "net.localIP", defaultValue: "Local IP"),
@@ -371,8 +484,8 @@ struct DetailPopoverView: View {
             return r
         case .disk:
             var r: [(String, String)] = [
-                (String(localized: "disk.used", defaultValue: "Used"), MetricFormat.storageBytes(d["used"] ?? 0)),
-                (String(localized: "disk.free", defaultValue: "Free"), MetricFormat.storageBytes(d["free"] ?? 0))
+                (String(localized: "disk.used", defaultValue: "Used"), MetricDetailReadings.value(sample, key: "used", format: MetricFormat.storageBytes)),
+                (String(localized: "disk.free", defaultValue: "Free"), MetricDetailReadings.value(sample, key: "free", format: MetricFormat.storageBytes))
             ]
             if let purgeable = d["purgeable"], purgeable > 0 {
                 r.append((String(localized: "disk.purgeable", defaultValue: "Purgeable"),
@@ -381,7 +494,7 @@ struct DetailPopoverView: View {
             r.append(
                 (
                     String(localized: "disk.total", defaultValue: "Total"),
-                    MetricFormat.storageBytes(d["total"] ?? 0)
+                    MetricDetailReadings.value(sample, key: "total", format: MetricFormat.storageBytes)
                 )
             )
             if let readRate = d["readRate"], let writeRate = d["writeRate"] {
@@ -401,7 +514,7 @@ struct DetailPopoverView: View {
             return r
         case .gpu:
             var r: [(String, String)] = [
-                (String(localized: "gpu.count", defaultValue: "GPUs"), "\(Int(d["gpuCount"] ?? 1))")
+                (String(localized: "gpu.count", defaultValue: "GPUs"), MetricDetailReadings.value(sample, key: "gpuCount") { String(Int($0)) })
             ]
             if let mem = d["inUseMemory"], mem > 0 {
                 r.append((String(localized: "gpu.memory", defaultValue: "In-use memory"),
@@ -427,11 +540,11 @@ struct DetailPopoverView: View {
                           String(format: "%.1f°C", m)))
             }
             r.append((String(localized: "sensors.count", defaultValue: "Sensors"),
-                      "\(Int(d["sensorCount"] ?? 0))"))
+                      MetricDetailReadings.value(sample, key: "sensorCount") { String(Int($0)) }))
             return r
         case .fans:
             var r: [(String, String)] = [
-                (String(localized: "fans.count", defaultValue: "Fans"), "\(Int(d["fanCount"] ?? 0))")
+                (String(localized: "fans.count", defaultValue: "Fans"), MetricDetailReadings.value(sample, key: "fanCount") { String(Int($0)) })
             ]
             let count = Int(d["fanCount"] ?? 0)
             for i in 0..<count {
@@ -450,67 +563,6 @@ struct DetailPopoverView: View {
     /// define is shown as a dash rather than guessed at.
     private static func pressureLabel(_ level: Double) -> String {
         MemoryPressureLevel(rawValue: Int(level))?.localizedName ?? "–"
-    }
-}
-
-/// Capacity figures get the primary visual weight, while optional activity rows stay
-/// compact below them. Three flexible columns keep the values inside the popover.
-private struct DiskDetailSummary: View {
-    let capacityRows: [(String, String)]
-    let additionalRows: [(String, String)]
-
-    private let columns = Array(
-        repeating: GridItem(.flexible(minimum: 0), alignment: .leading),
-        count: 3
-    )
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: ExperienceSpacing.small) {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: ExperienceSpacing.small) {
-                ForEach(capacityRows, id: \.0) { row in
-                    DiskCapacityMetric(label: row.0, value: row.1)
-                }
-            }
-            if !additionalRows.isEmpty {
-                VStack(alignment: .leading, spacing: ExperienceSpacing.xSmall) {
-                    ForEach(additionalRows, id: \.0) { row in
-                        HStack {
-                            Text(row.0).foregroundStyle(.secondary)
-                            Spacer()
-                            Text(row.1).monospacedDigit()
-                        }
-                        .font(.callout)
-                    }
-                }
-            }
-        }
-    }
-}
-
-private struct DiskCapacityMetric: View {
-    let label: String
-    let value: String
-
-    var body: some View {
-        let parts = DashboardFormat.split(value)
-        VStack(alignment: .leading, spacing: ExperienceSpacing.tiny) {
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(parts.number)
-                    .font(.system(size: 15.5, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                Text(parts.unit)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.secondary)
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

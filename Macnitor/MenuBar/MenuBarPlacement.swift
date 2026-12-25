@@ -47,6 +47,34 @@ enum MenuBarPlacement: String, CaseIterable, Identifiable {
 }
 
 extension MenuBarPlacement {
+    /// GPU readings now live inside CPU. Keep an existing CPU placement intact;
+    /// an installation showing only GPU keeps access through a CPU replacement.
+    static func mergingGPUIntoCPU(
+        components: [MetricID: Set<MenuBarComponent>],
+        grouped: Set<MetricID>,
+        order: [String]
+    ) -> (components: [MetricID: Set<MenuBarComponent>], grouped: Set<MetricID>, order: [String]) {
+        var components = components
+        var grouped = grouped
+        let cpuWasVisible = !(components[.cpu] ?? []).isEmpty || grouped.contains(.cpu)
+        let gpuComponents = components.removeValue(forKey: .gpu) ?? []
+        let hadGPUCard = grouped.remove(.gpu) != nil
+        if !cpuWasVisible {
+            if !gpuComponents.isEmpty { components[.cpu] = [.valueGraph] }
+            if hadGPUCard { grouped.insert(.cpu) }
+        }
+        let gpuKey = MetricID.gpu.rawValue
+        let cpuKey = MetricID.cpu.rawValue
+        let hadCPUOrder = order.contains(cpuKey)
+        var seen = Set<String>()
+        let migratedOrder = order.compactMap { identifier -> String? in
+            if identifier == gpuKey, hadCPUOrder { return nil }
+            let migrated = identifier == gpuKey ? cpuKey : identifier
+            return seen.insert(migrated).inserted ? migrated : nil
+        }
+        return (components, grouped, migratedOrder)
+    }
+
     /// What a clean install puts in the Dashboard: the two readings everyone wants and
     /// nothing else. They start as cards rather than as items because the menu bar is
     /// the scarce surface — a first run leaves exactly one icon there, and a module

@@ -185,7 +185,8 @@ pinned to an exact version in `Package.swift`, so nothing rests on the file.
   every card except one would leave that one adjustable only from inside the popover it
   appears in. Its placement offers Dashboard and Off, never the menu bar: a version string
   and an uptime are not a reading that changes, and an item that never moves is a slot
-  spent on nothing. Its name lives in `DeviceCardName`, read by both the card and the row,
+  spent on nothing. Clicking it opens Device details with hardware and system facts; the name remains
+  "Device". Its name lives in `DeviceCardName`, read by both the card and the row,
   because two copies of a name drift — they had already drifted to "Device" and
   "System info". One corner, one affordance — the remove control owns the top-trailing corner,
   so a hovered card shows its "opens details" chevron at the bottom instead.
@@ -332,6 +333,11 @@ pinned to an exact version in `Package.swift`, so nothing rests on the file.
 - Prefer `IORegistryEntryCreateCFProperty` over `IORegistryEntryCreateCFProperties`:
   copying a driver's whole property dictionary to read one key is orders of magnitude
   more expensive.
+
+- **GPU belongs inside CPU details.** GPU remains an internal provider for detail readings,
+  existing alerts, and CLI compatibility, but is not a separate Dashboard card or menu bar
+  module. Old GPU-only placements migrate to CPU without replacing an existing CPU layout.
+  CPU detail visibility keeps GPU sampling available; closing the surface releases that demand.
 
 ## 6. Adding a metric provider
 

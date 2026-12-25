@@ -17,6 +17,23 @@ final class AppModel {
     let availableModules: [MetricID]
     private let availableMetricIDs: Set<MetricID>
 
+    var supportsGPUDetails: Bool { availableMetricIDs.contains(.gpu) }
+    private var gpuDetailSources: Set<UUID> = []
+    var hasVisibleGPUDetails: Bool { !gpuDetailSources.isEmpty }
+    @ObservationIgnored var onGPUDetailVisibilityChanged: (() -> Void)?
+
+    /// Multiple detail surfaces can coexist. Closing one must not suspend another.
+    func setGPUDetailVisible(_ visible: Bool, source: UUID) {
+        let wasVisible = hasVisibleGPUDetails
+        if visible { gpuDetailSources.insert(source) } else { gpuDetailSources.remove(source) }
+        guard wasVisible != hasVisibleGPUDetails else { return }
+        refreshActiveMetrics()
+        onGPUDetailVisibilityChanged?()
+        if hasVisibleGPUDetails, supportsGPUDetails {
+            engine.requestRefresh(for: [.gpu], includingHeavy: true)
+        }
+    }
+
     /// The latest sample per module (read by the menu bar + popover).
     var latest: [MetricID: MetricSample] = [:]
 
@@ -711,7 +728,7 @@ final class AppModel {
             let visibleHardwareModules = ids.intersection([.cpu, .memory, .gpu])
             if !visibleHardwareModules.isEmpty {
                 var immediateMetrics: Set<MetricID> = [.sensors]
-                if visibleHardwareModules.contains(.gpu) {
+                if visibleHardwareModules.contains(.gpu), supportsGPUDetails {
                     immediateMetrics.insert(.gpu)
                 }
                 engine.requestRefresh(for: immediateMetrics, includingHeavy: true)
@@ -749,10 +766,9 @@ final class AppModel {
         let availableProviders = MetricsKit.coreProviders().filter { $0.isAvailable }
         let available = availableProviders.map(\.id)
         self.availableMetricIDs = Set(available)
-        // Temperatures are not a standalone module: the sensors provider keeps
-        // sampling in the background and its readings surface inside the CPU/GPU
-        // popovers (hardware-domain grouping).
-        self.availableModules = available.filter { $0 != .sensors }
+        // Sensors and GPU remain providers, while their readings belong to hardware
+        // detail sections rather than separate menu bar or Dashboard modules.
+        self.availableModules = available.filter { $0 != .sensors && $0 != .gpu }
 
         let engine = MetricsEngine()
         engine.register(availableProviders, alreadyFiltered: true)
@@ -826,6 +842,17 @@ final class AppModel {
                 available: groupable
             )
         )
+        let merged = MenuBarPlacement.mergingGPUIntoCPU(
+            components: enabledComponents, grouped: groupedModules, order: dashboardCardOrder
+        )
+        self.enabledComponents = merged.components
+        self.groupedModules = merged.grouped
+        self.dashboardCardOrder = merged.order
+        // Initializer assignments do not invoke observers. Persist the migration so
+        // removing CPU later cannot resurrect a legacy GPU placement on relaunch.
+        persistEnabledComponents()
+        defaults.set(groupedModules.map(\.rawValue).sorted(), forKey: Self.groupedModulesKey)
+        defaults.set(dashboardCardOrder, forKey: Self.dashboardCardOrderKey)
         refreshComponentOptions()
         refreshActiveMetrics()
         PerformanceSignposts.providersReady(count: availableProviders.count)
@@ -953,6 +980,9 @@ final class AppModel {
     /// popovers, the dashboard, and optional menu bar components show them.
     private func refreshActiveMetrics() {
         var active = enabledModules
+        if hasVisibleGPUDetails, supportsGPUDetails {
+            active.insert(.gpu)
+        }
         if onboardingPreviewActive {
             active.formUnion([.cpu, .memory, .battery, .network])
         }

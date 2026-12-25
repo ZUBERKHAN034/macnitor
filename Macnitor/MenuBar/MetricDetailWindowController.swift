@@ -40,6 +40,7 @@ final class MetricDetailWindowController: NSObject, NSWindowDelegate {
     }
 
     func show(metricID: MetricID) {
+        let metricID: MetricID = metricID == .gpu ? .cpu : metricID
         dock.windowDidOpen(self)
         if window == nil {
             window = makeWindow()
@@ -64,6 +65,8 @@ final class MetricDetailWindowController: NSObject, NSWindowDelegate {
         if let currentMetricID {
             onVisibilityChanged(currentMetricID, false)
         }
+        window?.contentViewController = nil
+        currentMetricID = nil
     }
 
     private func makeWindow() -> NSWindow {

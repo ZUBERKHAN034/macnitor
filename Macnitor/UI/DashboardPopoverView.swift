@@ -19,6 +19,7 @@ struct DashboardPopoverView: View {
     var isSettingsPreview = false
     /// The module whose detail replaces the grid; nil shows the grid.
     @State private var selectedModule: MetricID? = nil
+    @State private var showsDeviceDetail = false
     /// Facts no sample carries, read once when the popover appears.
     @State private var systemInfo = DashboardSystemInfo()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -51,7 +52,10 @@ struct DashboardPopoverView: View {
         // One container for both states, so moving between them does not count as
         // the popover appearing again.
         VStack(alignment: .leading, spacing: 0) {
-            if let selectedModule {
+            if showsDeviceDetail {
+                detail(for: nil)
+                    .transition(Self.drillIn)
+            } else if let selectedModule {
                 detail(for: selectedModule)
                     .transition(Self.drillIn)
             } else {
@@ -112,14 +116,19 @@ struct DashboardPopoverView: View {
 
     /// Moves between the grid and a module's detail. Honors Reduce Motion, where the
     /// swap is immediate rather than merely faster.
-    private func select(_ id: MetricID?) {
+    private func select(_ id: MetricID?, device: Bool = false) {
+        let id: MetricID? = id == .gpu ? .cpu : id
         guard let animation = ExperienceMotion.stateChange(
             reduceMotion: reduceMotion
         ) else {
             selectedModule = id
+            showsDeviceDetail = device
             return
         }
-        withAnimation(animation) { selectedModule = id }
+        withAnimation(animation) {
+            selectedModule = id
+            showsDeviceDetail = device
+        }
     }
 
     private var overview: some View {
@@ -170,7 +179,7 @@ struct DashboardPopoverView: View {
                     systemInfo: systemInfo
                 ) { select($0) }
             case .device:
-                DashboardDeviceCard(model: model)
+                DashboardDeviceCard(model: model) { select(nil, device: true) }
             case .emptyHint:
                 DashboardEmptyHintCard(
                     onOpenSettings: { model.onOpenMenuBarSettings?() },
@@ -206,7 +215,7 @@ struct DashboardPopoverView: View {
     }
 
     /// A module's full popover in place of the grid, under a row that leads back.
-    private func detail(for id: MetricID) -> some View {
+    private func detail(for id: MetricID?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
                 select(nil)
@@ -223,18 +232,64 @@ struct DashboardPopoverView: View {
                 defaultValue: "Back to every reading"
             ))
             .padding([.top, .horizontal], Self.padding)
+            ScrollView(.horizontal) {
+                HStack(spacing: 4) {
+                    ForEach(cardModules, id: \.self) { module in
+                        Button { select(module) } label: {
+                            Image(systemName: MetricSymbol.name(for: module))
+                                .font(.system(size: 13, weight: .medium))
+                                .frame(width: 32, height: 28)
+                                .foregroundStyle(module == id ? model.accentColor : .secondary)
+                                .background {
+                                    if module == id {
+                                        RoundedRectangle(cornerRadius: 7).fill(model.accentColor.opacity(0.13))
+                                    }
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(module.localizedName)
+                        .accessibilityAddTraits(module == id ? .isSelected : [])
+                        .help(module.localizedName)
+                    }
+                    if model.showsDeviceCard {
+                        Button { select(nil, device: true) } label: {
+                            Image(systemName: "desktopcomputer")
+                                .font(.system(size: 13, weight: .medium))
+                                .frame(width: 32, height: 28)
+                                .foregroundStyle(id == nil ? model.accentColor : .secondary)
+                                .background {
+                                    if id == nil {
+                                        RoundedRectangle(cornerRadius: 7).fill(model.accentColor.opacity(0.13))
+                                    }
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(DeviceCardName.localized)
+                        .accessibilityAddTraits(id == nil ? .isSelected : [])
+                        .help(DeviceCardName.localized)
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            .padding(.horizontal, Self.padding)
+            .padding(.top, 8)
             // The detail pads itself, so at the popover's own width its content lines
             // up with the back row and the footer. It honors the enabled state: a
             // module taken off the dashboard while its detail is open says Off and
             // offers to turn it back on, rather than going quietly stale.
-            DetailPopoverView(
-                model: model,
-                moduleID: id,
-                showsGlobalActions: false,
-                honorsEnabledState: true,
-                recoveryPlacement: .grouped,
-                width: Self.width
-            )
+            if let id {
+                DetailPopoverView(
+                    model: model,
+                    moduleID: id,
+                    showsGlobalActions: false,
+                    honorsEnabledState: true,
+                    recoveryPlacement: .grouped,
+                    width: Self.width
+                )
+            } else {
+                DeviceDetailView(accent: model.accentColor, isLaptop: model.availableModules.contains(.battery))
+                    .padding(12)
+            }
             actionFooter
                 .padding([.bottom, .horizontal], Self.padding)
         }
@@ -1439,15 +1494,22 @@ private struct DashboardNetworkFooter: View {
     }
 }
 
-/// The Mac itself. Not a button: there is no module detail behind it.
+/// The Mac itself, opening a lightweight hardware and system summary.
 private struct DashboardDeviceCard: View {
     let model: AppModel
+
+    var onOpen: () -> Void
 
     private static let version = DashboardFormat.systemVersion(
         ProcessInfo.processInfo.operatingSystemVersion
     )
 
     var body: some View {
+        Button(action: onOpen) { cardContent }
+            .buttonStyle(.plain)
+    }
+
+    private var cardContent: some View {
         DashboardCardLayout(
             // A Mac with a battery is a laptop.
             symbol: model.availableModules.contains(.battery)

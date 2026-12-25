@@ -191,8 +191,8 @@ everything it turns on goes to the Dashboard.
 
 - One `NSStatusItem` per enabled **component**, not per module — Battery can contribute its
   icon and its health as two independent items.
-- CPU, Memory, and GPU can each contribute an independent temperature item when the Mac
-  reports a recognized sensor for that hardware domain.
+- CPU and Memory can contribute independent temperature items when the Mac reports
+  a recognized sensor. GPU readings are a section within CPU details.
 - Each item renders text plus an optional sparkline into an `NSImage` assigned to the button.
   This avoids subview layout, is pixel-precise, and adapts correctly to light and dark.
 - **Width stability is a hard rule.** Each component reserves a fixed text width from a
@@ -279,17 +279,19 @@ behavior opens the Dashboard from a module.
   cycle. It reads in days, hours, and minutes, so a minute is as often as the string can
   change; following `latest` would re-evaluate the card sixty times for every time it had
   news.
-- The default cards are CPU, Memory, Battery, Network, and Disk. GPU and Fans are `.heavy`
-  providers, so the dashboard offers them but never turns them on for anyone.
+- Clean installs start with CPU and Memory cards. GPU is no longer independently
+  placeable: its utilization, memory, and temperature are shown within CPU details.
+  Legacy GPU-only placements migrate to CPU; an existing CPU placement stays intact.
+  The GPU provider remains available to saved alert rules and the read-only CLI.
 - The popover's own body reads only settings. Each card is a leaf view that reads the
   samples, so a new reading re-evaluates the cards and nothing around them. Facts no sample
   carries — the local address and interface name, the startup volume's name — are read
   once as the popover appears, never from a view's body.
 - While it is open, `MenuBarController` reports every dashboard module visible. That is
-  what has the SMC's temperatures read while it is open — the CPU and GPU cards show one,
-  and so does the detail behind CPU, Memory, and GPU — and what tells Energy Guard that
-  GPU and Fans readings are on screen, so its protected mode does not suspend them. The
-  report is one batch: `onDetailVisibilityChanged` takes a set and
+  what has the SMC's temperatures read while it is open — CPU and Memory details show
+  them. CPU detail visibility uses presentation tokens to enable the GPU provider only
+  while a CPU detail is open. Energy Guard protects these GPU readings and visible Fans
+  readings from suspension. The dashboard visibility report is one batch: `onDetailVisibilityChanged` takes a set and
   `AppModel.setVisibleDetailModules` replaces the whole set, so opening the dashboard asks
   the engine for one forced refresh rather than one per card. Back-to-back refreshes would
   read the SMC several times over and measure CPU load and network rates across a few
@@ -633,3 +635,14 @@ macnitor/
     ├── performance/          # Release process and CLI measurement gates
     └── uninstall.sh          # manual removal for a Macnitor that will not open
 ```
+
+Metric detail panels use a shared header, inset sections, timestamped history charts,
+statistic grids, and optional process lists, inspired by Atobar’s module popovers. They
+use only Macnitor providers; missing fields are dashes and gaps in charts. History comes
+from the existing bounded in-memory store. CPU includes GPU; legacy GPU detail links
+resolve to CPU. The Dashboard overview and DuoBar retain their existing appearance.
+
+The Device card opens a Device detail panel with the Mac model identifier, chip, core
+count, installed memory, macOS version, and uptime. Hardware facts are read once per
+presentation; uptime updates once a minute. Its System Information action opens the
+macOS utility. Device remains a Dashboard-only card and does not start metric sampling.

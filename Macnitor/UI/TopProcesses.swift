@@ -103,12 +103,16 @@ struct TopProcessesView: View {
 
             if expanded {
                 VStack(alignment: .leading, spacing: ExperienceSpacing.xSmall) {
+                    if entries.isEmpty {
+                        Text(String(localized: "state.collecting", defaultValue: "Collecting"))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     ForEach(entries) { entry in
                         Button {
                             TopProcesses.openActivityMonitor(for: mode)
                         } label: {
                             HStack {
-                                Text(entry.name)
+                                Text((entry.name as NSString).lastPathComponent)
                                     .lineLimit(1)
                                     .truncationMode(.tail)
                                 Spacer(minLength: ExperienceSpacing.medium)
@@ -118,6 +122,15 @@ struct TopProcessesView: View {
                                     .monospacedDigit()
                                     .foregroundStyle(.secondary)
                             }
+                            .padding(.horizontal, 6)
+                            .frame(height: 24)
+                            .background(alignment: .leading) {
+                                GeometryReader { geometry in
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .fill(accent.opacity(0.10))
+                                        .frame(width: geometry.size.width * min(max(entry.value / max(entries.map(\.value).max() ?? 1, 1), 0), 1))
+                                }
+                            }
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -125,6 +138,7 @@ struct TopProcessesView: View {
                         .help(String(localized: "topProcs.open", defaultValue: "Open Activity Monitor"))
                     }
                 }
+                .frame(minHeight: 6 * 24 + 5 * ExperienceSpacing.xSmall, alignment: .top)
             }
         }
         .task(id: expanded) {

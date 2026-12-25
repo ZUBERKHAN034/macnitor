@@ -72,13 +72,12 @@ a Mac mini. **A missing reading shows a dash, never a fabricated `0`.**
 |---|---|---|
 | **CPU** | Usage %, per-core bars, temperature | ✅ |
 | **Memory** | Usage %, used memory, temperature | ✅ |
-| **GPU** | Utilization %, temperature | ✅ |
 | **Battery** | Level with charge indicator, icon, health, cycles |  |
 | **Network** | Stacked ↓/↑ activity with or without a graph, download only, upload only | ✅ |
 | **Disk** | Usage %, ring, used, free |  |
 | **Fans** | Fastest fan RPM |  |
 
-Sparklines are drawn for the four metrics where a trend is informative. The rest show a
+Sparklines are drawn for the three metrics where a trend is informative. The rest show a
 value, because a chart of your disk's fill level is decoration. The network chart is scaled
 against a fixed 1 MB/s floor rather than whatever the last minute contained, so an idle Mac
 reads as idle.
@@ -87,8 +86,10 @@ A module can contribute **several independent items**. Battery can show its icon
 health side by side. You pick components by clicking a live preview chip in the menu bar
 builder, so you choose from what you can see. Each popover adds the detail behind the
 value: per-core load and top processes for CPU, swap and pressure for Memory, hardware
-temperature for CPU, Memory and GPU when the Mac reports it, read/write throughput for
-Disk.
+temperature for CPU and Memory when the Mac reports it, and read/write throughput for
+Disk. GPU utilization, memory, and temperature now live inside CPU details, with no
+separate GPU card or menu bar item. Detail panels group charts and facts into scrollable
+sections; the module strip switches between the Dashboard’s existing readings.
 
 <table>
 <tr>
