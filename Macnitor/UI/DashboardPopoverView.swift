@@ -1508,7 +1508,15 @@ private struct DashboardDeviceCard: View {
 
     var body: some View {
         Button(action: onOpen) { cardContent }
-            .buttonStyle(.plain)
+            .buttonStyle(DashboardCardButtonStyle(
+                appearance: model.dashboardAppearance,
+                backgroundOpacity: model.dashboardBackgroundOpacity
+            ))
+            .accessibilityLabel(DeviceCardName.localized)
+            .accessibilityHint(String(
+                localized: "dashboard.card.hint",
+                defaultValue: "Shows details"
+            ))
     }
 
     private var cardContent: some View {
@@ -1539,12 +1547,6 @@ private struct DashboardDeviceCard: View {
                         .lineLimit(1)
                 }
             }
-        }
-        .background {
-            DashboardCardBackground(
-                fillOpacity: model.dashboardBackgroundOpacity,
-                appearance: model.dashboardAppearance
-            )
         }
         .accessibilityElement(children: .combine)
     }
