@@ -44,12 +44,12 @@ struct DeviceDetailView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 Image(systemName: isLaptop ? "laptopcomputer" : "desktopcomputer")
-                    .font(.system(size: 22, weight: .medium))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(accent)
-                    .frame(width: 42, height: 42)
-                    .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 11))
+                    .frame(width: 30, height: 30)
+                    .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
                     .accessibilityHidden(true)
-                Text(DeviceCardName.localized).font(.system(size: 18, weight: .semibold))
+                Text(DeviceCardName.localized).font(.system(size: 13, weight: .semibold))
             }
             MetricDetailSection(title: String(localized: "device.hardware", defaultValue: "Hardware")) {
                 row(String(localized: "device.model", defaultValue: "Model"), information?.model ?? "–")
@@ -68,12 +68,12 @@ struct DeviceDetailView: View {
                 }
             }
             if let url = Self.systemInformationURL {
-                PopoverPrimaryButton(
-                    title: String(localized: "device.openSystemInformation", defaultValue: "Open System Information"),
-                    symbolName: "info.circle"
-                ) {
+                Button {
                     NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+                } label: {
+                    Label(String(localized: "device.openSystemInformation", defaultValue: "Open System Information"), systemImage: "info.circle")
                 }
+                .buttonStyle(.borderless).font(.system(size: 11)).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

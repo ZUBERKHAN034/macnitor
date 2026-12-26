@@ -63,7 +63,7 @@ struct DashboardPopoverView: View {
                     .transition(Self.drillOut)
             }
         }
-        .frame(width: Self.width)
+        .frame(width: selectedModule != nil || showsDeviceDetail ? 340 : Self.width)
         .background {
             DashboardCardBackground(
                 fillOpacity: model.dashboardBackgroundOpacity,
@@ -239,10 +239,10 @@ struct DashboardPopoverView: View {
                             Image(systemName: MetricSymbol.name(for: module))
                                 .font(.system(size: 13, weight: .medium))
                                 .frame(width: 32, height: 28)
-                                .foregroundStyle(module == id ? model.accentColor : .secondary)
+                                .foregroundStyle(module == id ? MetricDetailPalette.color(module) : .secondary)
                                 .background {
                                     if module == id {
-                                        RoundedRectangle(cornerRadius: 7).fill(model.accentColor.opacity(0.13))
+                                        RoundedRectangle(cornerRadius: 7).fill(MetricDetailPalette.color(module).opacity(0.13))
                                     }
                                 }
                         }
@@ -271,6 +271,8 @@ struct DashboardPopoverView: View {
                 }
             }
             .scrollIndicators(.hidden)
+            .padding(3)
+            .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9))
             .padding(.horizontal, Self.padding)
             .padding(.top, 8)
             // The detail pads itself, so at the popover's own width its content lines
@@ -284,7 +286,7 @@ struct DashboardPopoverView: View {
                     showsGlobalActions: false,
                     honorsEnabledState: true,
                     recoveryPlacement: .grouped,
-                    width: Self.width
+                    width: 340
                 )
             } else {
                 DeviceDetailView(accent: model.accentColor, isLaptop: model.availableModules.contains(.battery))

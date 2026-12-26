@@ -72,6 +72,7 @@ struct TopProcessesView: View {
 
     @AppStorage("topProcessesExpanded") private var expanded = true
     @State private var entries: [TopProcessEntry] = []
+    @State private var icons: [Int: NSImage] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -87,8 +88,8 @@ struct TopProcessesView: View {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 9, weight: .semibold))
                         .rotationEffect(.degrees(expanded ? 90 : 0))
-                    Text("Top processes")
-                        .font(.callout)
+                    Text(String(localized: "Top processes").uppercased())
+                        .font(.system(size: 10, weight: .semibold)).tracking(0.5)
                     Spacer(minLength: 0)
                 }
                 .foregroundStyle(.secondary)
@@ -111,7 +112,11 @@ struct TopProcessesView: View {
                         Button {
                             TopProcesses.openActivityMonitor(for: mode)
                         } label: {
-                            HStack {
+                            HStack(spacing: 7) {
+                                if let icon = icons[entry.pid] {
+                                    Image(nsImage: icon).resizable().frame(width: 16, height: 16)
+                                        .accessibilityHidden(true)
+                                }
                                 Text((entry.name as NSString).lastPathComponent)
                                     .lineLimit(1)
                                     .truncationMode(.tail)
@@ -123,7 +128,7 @@ struct TopProcessesView: View {
                                     .foregroundStyle(.secondary)
                             }
                             .padding(.horizontal, 6)
-                            .frame(height: 24)
+                            .frame(height: 22)
                             .background(alignment: .leading) {
                                 GeometryReader { geometry in
                                     RoundedRectangle(cornerRadius: 4)
@@ -138,14 +143,21 @@ struct TopProcessesView: View {
                         .help(String(localized: "topProcs.open", defaultValue: "Open Activity Monitor"))
                     }
                 }
-                .frame(minHeight: 6 * 24 + 5 * ExperienceSpacing.xSmall, alignment: .top)
+                .frame(minHeight: 6 * 22 + 5 * ExperienceSpacing.xSmall, alignment: .top)
             }
         }
         .task(id: expanded) {
             guard expanded else { return }
             while !Task.isCancelled {
                 let fresh = await TopProcesses.sample(mode)
-                if !fresh.isEmpty { entries = fresh }
+                if !fresh.isEmpty {
+                    icons = Dictionary(uniqueKeysWithValues: fresh.map { entry in
+                        (entry.pid, icons[entry.pid]
+                         ?? NSRunningApplication(processIdentifier: pid_t(entry.pid))?.icon
+                         ?? NSWorkspace.shared.icon(for: .applicationBundle))
+                    })
+                    entries = fresh
+                }
                 try? await Task.sleep(for: .seconds(4))
             }
         }

@@ -9,13 +9,14 @@ struct MetricDetailSection<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             if let title {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(title).font(.system(size: 12, weight: .semibold))
+                    Text(title.uppercased()).font(.system(size: 10, weight: .semibold))
+                        .tracking(0.5).foregroundStyle(.secondary)
                     Spacer(minLength: 8)
                     if let value {
-                        Text(value).font(.system(size: 12, weight: .medium).monospacedDigit())
+                        Text(value).font(.system(size: 10, weight: .medium).monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -26,7 +27,7 @@ struct MetricDetailSection<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
         .overlay {
-            RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.07))
+            RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.06), lineWidth: 0.5)
         }
     }
 }
@@ -37,12 +38,12 @@ struct MetricDetailFacts: View {
 
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: columns),
-                  alignment: .leading, spacing: 12) {
+                  alignment: .leading, spacing: 8) {
             ForEach(rows, id: \.0) { row in
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(row.0).font(.system(size: 10)).foregroundStyle(.secondary)
-                    Text(row.1).font(.system(size: 13, weight: .medium).monospacedDigit())
-                        .lineLimit(2).minimumScaleFactor(0.85)
+                    Text(row.1).font(.system(size: 12, weight: .semibold).monospacedDigit())
+                        .lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
@@ -92,19 +93,31 @@ struct MetricDetailChart: View {
                           last > first else { return }
                     var path = Path()
                     var hasPrevious = false
+                    var segment: [CGPoint] = []
+                    func fillSegment() {
+                        guard let first = segment.first, let last = segment.last, segment.count > 1 else { return }
+                        var area = Path()
+                        area.move(to: CGPoint(x: first.x, y: size.height))
+                        for point in segment { area.addLine(to: point) }
+                        area.addLine(to: CGPoint(x: last.x, y: size.height))
+                        area.closeSubpath()
+                        context.fill(area, with: .linearGradient(Gradient(colors: [color.opacity(0.24), color.opacity(0.015)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+                    }
                     for (date, value) in points {
-                        guard let value else { hasPrevious = false; continue }
+                        guard let value else { fillSegment(); segment.removeAll(keepingCapacity: true); hasPrevious = false; continue }
                         let point = CGPoint(
                             x: date.timeIntervalSince(first) / last.timeIntervalSince(first) * size.width,
                             y: size.height * (1 - min(max(value / maximum, 0), 1))
                         )
                         if hasPrevious { path.addLine(to: point) } else { path.move(to: point) }
+                        segment.append(point)
                         hasPrevious = true
                     }
+                    fillSegment()
                     context.stroke(path, with: .color(color),
-                                   style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+                                   style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
                 }
-                .frame(height: 64)
+                .frame(height: 80)
                 .overlay {
                     if values.count < 2 {
                         Text(String(localized: "state.collecting", defaultValue: "Collecting"))
@@ -114,10 +127,12 @@ struct MetricDetailChart: View {
                 VStack {
                     Text(format(maximum))
                     Spacer()
+                    Text(format(maximum / 2))
+                    Spacer()
                     Text(format(0))
                 }
                 .font(.system(size: 9).monospacedDigit()).foregroundStyle(.tertiary)
-                .frame(height: 64)
+                .frame(height: 80)
             }
             HStack {
                 if let first = points.first?.0, let last = points.last?.0, last > first {
@@ -131,5 +146,46 @@ struct MetricDetailChart: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "chart.recentTrend", defaultValue: "Recent trend"))
         .accessibilityValue(values.last.map(format) ?? "–")
+    }
+}
+
+/// Shared proportions for detail headers and selectable summary tiles.
+struct MetricDetailNumber: View {
+    let value: String
+    var size: CGFloat = 24
+
+    private var numberAndUnit: (number: String, unit: String) {
+        guard value.first?.isNumber == true,
+              let boundary = value.firstIndex(where: { !$0.isNumber && $0 != "." && $0 != "," }) else {
+            return (value, "")
+        }
+        var number = String(value[..<boundary])
+        let unit = value[boundary...].trimmingCharacters(in: .whitespaces)
+        if unit == "%", number.hasSuffix(".0") { number.removeLast(2) }
+        return (number, unit)
+    }
+
+    var body: some View {
+        let parts = numberAndUnit
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
+            Text(parts.number).font(.system(size: size, weight: .semibold, design: .rounded).monospacedDigit())
+            if !parts.unit.isEmpty {
+                Text(parts.unit).font(.system(size: size / 2, weight: .medium)).foregroundStyle(.secondary)
+            }
+        }
+        .lineLimit(1).minimumScaleFactor(0.7)
+    }
+}
+
+enum MetricDetailPalette {
+    static func color(_ id: MetricID) -> Color {
+        switch id {
+        case .cpu: .blue
+        case .gpu: .purple
+        case .memory, .battery: .green
+        case .disk: .teal
+        case .network: .indigo
+        case .fans, .sensors: .orange
+        }
     }
 }
