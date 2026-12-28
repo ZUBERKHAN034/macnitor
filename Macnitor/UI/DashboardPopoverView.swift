@@ -246,7 +246,7 @@ struct DashboardPopoverView: View {
                     width: 340
                 )
             } else {
-                DeviceDetailView(accent: model.accentColor, isLaptop: model.availableModules.contains(.battery))
+                DeviceDetailView(accent: .indigo, isLaptop: model.availableModules.contains(.battery))
                     .padding(12)
             }
             actionFooter
@@ -498,7 +498,8 @@ private struct DashboardModuleCard: View {
         } label: {
             DashboardCardLayout(
                 symbol: MetricSymbol.name(for: id),
-                title: id.localizedName
+                title: id.localizedName,
+                accent: MetricDetailPalette.color(id)
             ) {
                 if let sample, let facts {
                     content(for: sample, facts: facts)
@@ -539,7 +540,7 @@ private struct DashboardModuleCard: View {
 
     @ViewBuilder
     private func content(for sample: MetricSample, facts: DashboardCardFacts) -> some View {
-        let accent = model.accentColor
+        let accent = MetricDetailPalette.color(id)
         let value = DashboardFormat.primaryValue(for: id, sample: sample)
         switch id {
         case .cpu, .gpu:
@@ -975,7 +976,7 @@ private struct DashboardBatteryContent: View {
                     percentage: percentage,
                     accent: accent
                 )
-                    .frame(width: 46)
+                    .frame(width: 54)
                 VStack(alignment: .leading, spacing: ExperienceSpacing.xSmall) {
                     BatteryInfoRow(
                         symbol: "bolt.fill",
@@ -1046,41 +1047,41 @@ private extension BatteryChargeIconState {
     }
 }
 
-/// Battery silhouette with a bottom-up accent fill, matching the supplied dashboard
-/// reference and keeping charge level readable without a circular ring.
+/// Horizontal charge gauge with an inset fill and a separate readable percentage.
 private struct DashboardBatteryIcon: View {
     let fraction: Double
     let percentage: String
     let accent: Color
 
     var body: some View {
-        VStack(spacing: 1) {
-            RoundedRectangle(cornerRadius: 2, style: .continuous)
-                .fill(Color.primary.opacity(0.16))
-                .frame(width: 14, height: 5)
-            GeometryReader { geometry in
-                ZStack(alignment: .bottom) {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(Color.primary.opacity(0.16))
+        VStack(spacing: 5) {
+            HStack(spacing: 2) {
+                ZStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .strokeBorder(.secondary.opacity(0.65), lineWidth: 1.5)
+                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                         .fill(accent)
-                        .frame(height: geometry.size.height * min(max(fraction, 0), 1))
+                        .frame(width: 42 * chargeFraction, height: 18)
+                        .padding(3)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .overlay {
-                    Text(percentage)
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.65)
-                        .padding(.horizontal, 3)
-                }
+                .frame(width: 48, height: 24)
+                Capsule()
+                    .fill(.secondary.opacity(0.65))
+                    .frame(width: 3, height: 9)
             }
-            .frame(width: 42, height: 54)
+            Text(percentage)
+                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
         }
-        .frame(width: 46, height: 60)
+        .frame(width: 54, height: 60)
         .accessibilityHidden(true)
+    }
+
+    private var chargeFraction: Double {
+        fraction.isFinite ? min(max(fraction, 0), 1) : 0
     }
 }
 
@@ -1482,7 +1483,8 @@ private struct DashboardDeviceCard: View {
             symbol: model.availableModules.contains(.battery)
                 ? "laptopcomputer"
                 : "desktopcomputer",
-            title: DeviceCardName.localized
+            title: DeviceCardName.localized,
+            accent: .indigo
         ) {
             VStack(alignment: .leading, spacing: ExperienceSpacing.tiny) {
                 DashboardValueText(text: Self.version)
@@ -1670,14 +1672,20 @@ private struct DashboardHealthBanner: View {
 private struct DashboardCardLayout<Content: View>: View {
     let symbol: String
     let title: String
+    let accent: Color
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: ExperienceSpacing.xSmall + ExperienceSpacing.tiny) {
-            Label(title, systemImage: symbol)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            Label {
+                Text(title)
+            } icon: {
+                Image(systemName: symbol)
+                    .foregroundStyle(accent)
+            }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
             content
         }
         .padding(DashboardPopoverView.cardPadding)
