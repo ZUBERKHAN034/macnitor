@@ -232,49 +232,6 @@ struct DashboardPopoverView: View {
                 defaultValue: "Back to every reading"
             ))
             .padding([.top, .horizontal], Self.padding)
-            ScrollView(.horizontal) {
-                HStack(spacing: 4) {
-                    ForEach(cardModules, id: \.self) { module in
-                        Button { select(module) } label: {
-                            Image(systemName: MetricSymbol.name(for: module))
-                                .font(.system(size: 13, weight: .medium))
-                                .frame(width: 32, height: 28)
-                                .foregroundStyle(module == id ? MetricDetailPalette.color(module) : .secondary)
-                                .background {
-                                    if module == id {
-                                        RoundedRectangle(cornerRadius: 7).fill(MetricDetailPalette.color(module).opacity(0.13))
-                                    }
-                                }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(module.localizedName)
-                        .accessibilityAddTraits(module == id ? .isSelected : [])
-                        .help(module.localizedName)
-                    }
-                    if model.showsDeviceCard {
-                        Button { select(nil, device: true) } label: {
-                            Image(systemName: "desktopcomputer")
-                                .font(.system(size: 13, weight: .medium))
-                                .frame(width: 32, height: 28)
-                                .foregroundStyle(id == nil ? model.accentColor : .secondary)
-                                .background {
-                                    if id == nil {
-                                        RoundedRectangle(cornerRadius: 7).fill(model.accentColor.opacity(0.13))
-                                    }
-                                }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(DeviceCardName.localized)
-                        .accessibilityAddTraits(id == nil ? .isSelected : [])
-                        .help(DeviceCardName.localized)
-                    }
-                }
-            }
-            .scrollIndicators(.hidden)
-            .padding(3)
-            .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9))
-            .padding(.horizontal, Self.padding)
-            .padding(.top, 8)
             // The detail pads itself, so at the popover's own width its content lines
             // up with the back row and the footer. It honors the enabled state: a
             // module taken off the dashboard while its detail is open says Off and

@@ -89,7 +89,7 @@ value: per-core load and top processes for CPU, swap and pressure for Memory, ha
 temperature for CPU and Memory when the Mac reports it, and read/write throughput for
 Disk. GPU utilization, memory, and temperature now live inside CPU details, with no
 separate GPU card or menu bar item. Detail panels group charts and facts into scrollable
-sections; the module strip switches between the Dashboard’s existing readings.
+sections.
 
 <table>
 <tr>
