@@ -30,6 +30,10 @@ open Macnitor.xcodeproj
 
 Requirements: macOS 15+, Xcode 16 or newer, Swift 6.
 
+Liquid Glass builds require Xcode 26. CI and downloadable app builds use macOS 26
+Apple Silicon runners with Xcode 26.5 pinned, and produce a universal app. Do not
+work around runner capacity failures by switching to Intel or pre-26 macOS hosts.
+
 ### Code signing
 
 No Apple Developer Team ID is committed. `project.yml` fills `DEVELOPMENT_TEAM` from the

@@ -352,6 +352,10 @@ pinned to an exact version in `Package.swift`, so nothing rests on the file.
 
 ## 7. Build / test / run
 
+- macOS CI and downloadable app builds use Apple Silicon runners on macOS 26 or newer.
+  Never fall back to Intel runners or macOS versions below 26. Keep Xcode and the SDK
+  pinned to version 26 for Liquid Glass builds; the app remains universal.
+
 ```bash
 # Core engine (no Xcode)
 cd Packages/MetricsKit && swift test && swift run metricskit-demo

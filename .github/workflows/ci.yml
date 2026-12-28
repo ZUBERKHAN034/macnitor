@@ -13,12 +13,18 @@ concurrency:
 jobs:
   engine:
     name: MetricsKit (SwiftPM)
-    runs-on: macos-26-intel
+    runs-on: macos-26
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
 
-      - name: Show toolchain
-        run: swift --version
+      - name: Verify Apple Silicon host and macOS 26 toolchain
+        run: |
+          test "$(uname -m)" = arm64
+          test "$(sw_vers -productVersion | cut -d. -f1)" -ge 26
+          test "$(xcrun --sdk macosx --show-sdk-version | cut -d. -f1)" -ge 26
+          swift --version
 
       - name: Build
         working-directory: Packages/MetricsKit
@@ -31,12 +37,18 @@ jobs:
   app:
     name: Macnitor.app (xcodebuild)
     # Xcode 26 compiles the native SwiftUI glassEffect path used by Liquid Glass.
-    runs-on: macos-26-intel
+    runs-on: macos-26
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
 
-      - name: Show toolchain
-        run: xcodebuild -version
+      - name: Verify Apple Silicon host and macOS 26 toolchain
+        run: |
+          test "$(uname -m)" = arm64
+          test "$(sw_vers -productVersion | cut -d. -f1)" -ge 26
+          test "$(xcrun --sdk macosx --show-sdk-version | cut -d. -f1)" -ge 26
+          xcodebuild -version
 
       - name: Install XcodeGen
         env:
