@@ -573,12 +573,6 @@ private struct DashboardModuleCard: View {
                 ).map(DashboardFormat.batteryPowerText),
                 fraction: sample.value,
                 caption: facts.captionText,
-                estimate: facts.chips.first(where: { $0.symbol == "clock" })?.text
-                    ?? DashboardFormat.missingValue,
-                estimateLabel: BatteryPowerStatus.resolve(
-                    sample.detail,
-                    isOnBattery: model.isOnBattery
-                ).estimateLabel ?? facts.captionText ?? DashboardFormat.missingValue,
                 chargingIconState: BatteryChargeIconState.resolve(
                     isOnBattery: model.isOnBattery,
                     isCharging: (sample.detail["charging"] ?? 0) > 0,
@@ -674,7 +668,7 @@ private struct DashboardModuleCard: View {
             }
         }
         parts.append(state.localizedName)
-        parts += facts.spoken
+        parts += id == .battery ? facts.caption : facts.spoken
         return DashboardFormat.spokenList(parts)
     }
 }
@@ -954,15 +948,12 @@ private struct DashboardStorageAmount: View {
     }
 }
 
-/// The Battery card uses a filled battery glyph and recent power draw instead of a
-/// circular charge ring.
+/// Charge level, adapter state, and recent power draw share one compact card.
 private struct DashboardBatteryContent: View {
     let percentage: String
     let power: String?
     let fraction: Double
     let caption: String?
-    let estimate: String
-    let estimateLabel: String
     let chargingIconState: BatteryChargeIconState
     let accent: Color
     let powerHistory: [Double]
@@ -974,22 +965,17 @@ private struct DashboardBatteryContent: View {
                 DashboardBatteryIcon(
                     fraction: fraction,
                     percentage: percentage,
+                    connected: chargingIconState != .disconnected,
                     accent: accent
                 )
-                    .frame(width: 54)
+                    .frame(width: 64, height: 68)
                 VStack(alignment: .leading, spacing: ExperienceSpacing.xSmall) {
-                    BatteryInfoRow(
-                        symbol: "bolt.fill",
-                        value: power ?? DashboardFormat.missingValue,
-                        status: caption ?? DashboardFormat.missingValue,
-                        iconColor: chargingIconState.color(accent: accent)
-                    )
-                    BatteryInfoRow(
-                        symbol: "clock",
-                        value: estimate,
-                        status: estimateLabel,
-                        iconColor: .secondary
-                    )
+                    Text(power ?? DashboardFormat.missingValue)
+                        .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+                    Text(caption ?? DashboardFormat.missingValue)
+                        .font(.system(size: 10)).foregroundStyle(.secondary)
+                        .lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -1002,86 +988,69 @@ private struct DashboardBatteryContent: View {
     }
 }
 
-private struct BatteryInfoRow: View {
-    let symbol: String
-    let value: String
-    let status: String
-    let iconColor: Color
-
-    var body: some View {
-        HStack(spacing: ExperienceSpacing.xSmall) {
-            Circle()
-                .fill(Color.primary.opacity(0.08))
-                .frame(width: 22, height: 22)
-                .overlay {
-                    Image(systemName: symbol)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(iconColor)
-                }
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(value)
-                    .font(.system(size: 12.5, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                Text(status)
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-        }
-        .frame(height: 30, alignment: .leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-private extension BatteryChargeIconState {
-    func color(accent: Color) -> Color {
-        switch self {
-        case .disconnected: return .gray
-        case .connected: return accent
-        case .fullyCharged: return .green
-        }
-    }
-}
-
-/// Horizontal charge gauge with an inset fill and a separate readable percentage.
+/// Circular charge gauge with a liquid fill and an adapter badge.
 private struct DashboardBatteryIcon: View {
     let fraction: Double
     let percentage: String
+    let connected: Bool
     let accent: Color
 
     var body: some View {
-        VStack(spacing: 5) {
-            HStack(spacing: 2) {
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .strokeBorder(.secondary.opacity(0.65), lineWidth: 1.5)
-                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                        .fill(accent)
-                        .frame(width: 42 * chargeFraction, height: 18)
-                        .padding(3)
-                }
-                .frame(width: 48, height: 24)
-                Capsule()
-                    .fill(.secondary.opacity(0.65))
-                    .frame(width: 3, height: 9)
-            }
+        ZStack {
+            Circle().stroke(accent.opacity(0.16), lineWidth: 5)
+            Circle()
+                .trim(from: 0, to: chargeFraction)
+                .stroke(accent, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            DashboardBatteryLiquid(fraction: chargeFraction)
+                .fill(LinearGradient(colors: [accent.opacity(0.48), accent.opacity(0.18)],
+                    startPoint: .bottom, endPoint: .top))
+                .clipShape(Circle())
+                .padding(5)
             Text(percentage)
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .font(.system(size: 16, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(.primary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 6)
+            if connected {
+                Circle().fill(accent)
+                    .frame(width: 19, height: 19)
+                    .overlay {
+                        Image(systemName: "bolt.fill")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
+                    .offset(y: 27)
+            }
         }
-        .frame(width: 54, height: 60)
+        .frame(width: 58, height: 58)
         .accessibilityHidden(true)
     }
 
     private var chargeFraction: Double {
         fraction.isFinite ? min(max(fraction, 0), 1) : 0
+    }
+}
+
+/// A static curved surface keeps the liquid appearance inexpensive to render.
+private struct DashboardBatteryLiquid: Shape {
+    var fraction: Double
+
+    func path(in rect: CGRect) -> Path {
+        guard fraction > 0 else { return Path() }
+        let level = rect.maxY - rect.height * fraction
+        let wave = min(rect.height * 0.06, rect.height * min(fraction, 1 - fraction))
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: level))
+        path.addCurve(to: CGPoint(x: rect.maxX, y: level),
+            control1: CGPoint(x: rect.width * 0.35, y: level + wave),
+            control2: CGPoint(x: rect.width * 0.65, y: level - wave))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.closeSubpath()
+        return path
     }
 }
 
@@ -1492,18 +1461,24 @@ private struct DashboardDeviceCard: View {
                 DashboardCaption(text: "macOS")
             }
             Spacer(minLength: 0)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(String(localized: "cpu.uptime", defaultValue: "Uptime"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                // The uptime reads in days, hours and minutes, so a minute is as often
-                // as the string can change. Following the sampling cycle instead would
-                // re-evaluate this card sixty times for every time it had news.
-                TimelineView(.periodic(from: .now, by: Self.uptimeInterval)) { _ in
-                    Text(uptime)
-                        .font(.subheadline.weight(.semibold))
-                        .monospacedDigit()
-                        .lineLimit(1)
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(String(localized: "cpu.uptime", defaultValue: "Uptime"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    // The uptime reads in days, hours and minutes, so a minute is as often
+                    // as the string can change. Following the sampling cycle instead would
+                    // re-evaluate this card sixty times for every time it had news.
+                    TimelineView(.periodic(from: .now, by: Self.uptimeInterval)) { _ in
+                        Text(uptime)
+                            .font(.subheadline.weight(.semibold))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                    }
+                }
+                if model.availableModules.contains(.battery) {
+                    Spacer(minLength: 0)
+                    DashboardDeviceBatteryTime(model: model)
                 }
             }
         }
@@ -1516,6 +1491,26 @@ private struct DashboardDeviceCard: View {
     private var uptime: String {
         // Since boot, sleep included, as `uptime` and System Information count it.
         DashboardFormat.uptime(SystemUptime.sinceBoot)
+    }
+}
+
+/// Live battery estimates stay in a leaf so the static Device facts stay inexpensive.
+private struct DashboardDeviceBatteryTime: View {
+    let model: AppModel
+
+    var body: some View {
+        let sample = model.latest[.battery]
+        let status = BatteryPowerStatus.resolve(sample?.detail ?? [:], isOnBattery: model.isOnBattery)
+        VStack(alignment: .trailing, spacing: 1) {
+            Text(status.estimateLabel ?? status.localizedName)
+                .font(.caption).foregroundStyle(.secondary)
+                .lineLimit(1).minimumScaleFactor(0.75)
+            Text(sample.flatMap { status.estimate(in: $0.detail) }.map { DashboardFormat.duration(minutes: $0) }
+                 ?? DashboardFormat.missingValue)
+                .font(.subheadline.weight(.semibold)).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.75)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
