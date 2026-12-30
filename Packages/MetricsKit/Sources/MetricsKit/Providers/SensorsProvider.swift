@@ -12,6 +12,8 @@ public final class SensorsProvider: MetricProvider, @unchecked Sendable {
     public let id: MetricID = .sensors
     public let cost: SamplingCost = .heavy
 
+    // Accessed only on MetricsEngine's serial sampling queue.
+    var expandedReadingsEnabled = false
     private let smc: SMCClient?
     /// Discovered once at init: plausible temperature keys, split by prefix class.
     /// `otherKeys` holds the remainder, so a sample never reads the same key twice.
@@ -58,10 +60,12 @@ public final class SensorsProvider: MetricProvider, @unchecked Sendable {
     public func sample() -> MetricSample? {
         guard let smc, sensorCount > 0 else { return nil }
 
+        var readings: [String: Double] = [:]
         func maxTemp(_ keys: [String]) -> Double? {
             var result: Double?
             for key in keys {
                 guard let value = smc.readValue(key), (1...125).contains(value) else { continue }
+                if expandedReadingsEnabled { readings["temperature." + key] = value }
                 result = max(result ?? value, value)
             }
             return result
@@ -72,11 +76,23 @@ public final class SensorsProvider: MetricProvider, @unchecked Sendable {
         let memoryMax = maxTemp(memoryKeys)
         // Without a CPU-cluster sensor, the hottest key of any class stands in. Only
         // the keys not already read above are visited.
+        let otherMax = expandedReadingsEnabled || cpuMax == nil ? maxTemp(otherKeys) : nil
         guard let hottest = cpuMax
-            ?? [gpuMax, memoryMax, maxTemp(otherKeys)].compactMap({ $0 }).max()
+            ?? [gpuMax, memoryMax, otherMax].compactMap({ $0 }).max()
         else { return nil }
 
         var detail: [String: Double] = ["sensorCount": Double(sensorCount)]
+        if expandedReadingsEnabled {
+            let cpuReadings = cpuKeys.compactMap { readings["temperature." + $0] }
+            if !cpuReadings.isEmpty { detail["cpuAverage"] = cpuReadings.reduce(0, +) / Double(cpuReadings.count) }
+            detail.merge(readings) { _, new in new }
+            detail["hottest"] = [cpuMax, gpuMax, memoryMax, otherMax].compactMap { $0 }.max()
+            for key in ["PSTR", "PDTR", "PCPC"] {
+                if let value = smc.readValue(key), value.isFinite, (0...1000).contains(value) {
+                    detail["power." + key] = value
+                }
+            }
+        }
         if let cpuMax { detail["cpuMax"] = cpuMax }
         if let gpuMax { detail["gpuMax"] = gpuMax }
         if let memoryMax { detail["memoryMax"] = memoryMax }

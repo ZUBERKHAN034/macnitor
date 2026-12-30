@@ -275,6 +275,14 @@ final class MetricsKitTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(s.value, 0)
             XCTAssertLessThanOrEqual(s.value, 1)
             XCTAssertGreaterThan(s.detail["coreCount"] ?? 0, 0)
+            let user = s.detail["user"] ?? -1
+            let system = s.detail["system"] ?? -1
+            let idle = s.detail["idle"] ?? -1
+            XCTAssertEqual(user + system + idle, 1, accuracy: 0.000001)
+            XCTAssertEqual(user + system, s.value, accuracy: 0.000001)
+            for key in ["load1", "load5", "load15"] {
+                XCTAssertGreaterThanOrEqual(s.detail[key] ?? -1, 0)
+            }
         }
     }
 
@@ -287,6 +295,17 @@ final class MetricsKitTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(s.value, 0)
             XCTAssertLessThanOrEqual(s.value, 1)
         }
+    }
+
+    func testMemoryPagingStartsMissingThenReportsRates() {
+        let provider = MemoryProvider()
+        let first = provider.sample()
+        XCTAssertNotNil(first)
+        XCTAssertNil(first?.detail["pageInsPerSecond"])
+        XCTAssertNil(first?.detail["pageOutsPerSecond"])
+        let second = provider.sample()
+        XCTAssertGreaterThanOrEqual(second?.detail["pageInsPerSecond"] ?? -1, 0)
+        XCTAssertGreaterThanOrEqual(second?.detail["pageOutsPerSecond"] ?? -1, 0)
     }
 
     func testNetworkProviderProducesNonNegativeRates() {

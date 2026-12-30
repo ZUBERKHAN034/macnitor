@@ -1,6 +1,513 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "detail.frequency": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Frequency"}}, "tr": {"stringUnit": {"state": "translated", "value": "Frekans"}}, "ru": {"stringUnit": {"state": "translated", "value": "Частота"}}, "es": {"stringUnit": {"state": "translated", "value": "Frecuencia"}}, "fr": {"stringUnit": {"state": "translated", "value": "Fréquence"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Frequência"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "频率"}}}},
+    "detail.eCluster": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "E-cluster"}}, "tr": {"stringUnit": {"state": "translated", "value": "E kümesi"}}, "ru": {"stringUnit": {"state": "translated", "value": "E-кластер"}}, "es": {"stringUnit": {"state": "translated", "value": "Clúster E"}}, "fr": {"stringUnit": {"state": "translated", "value": "Cluster E"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Cluster E"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "能效核心簇"}}}},
+    "detail.pCluster": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "P-cluster"}}, "tr": {"stringUnit": {"state": "translated", "value": "P kümesi"}}, "ru": {"stringUnit": {"state": "translated", "value": "P-кластер"}}, "es": {"stringUnit": {"state": "translated", "value": "Clúster P"}}, "fr": {"stringUnit": {"state": "translated", "value": "Cluster P"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Cluster P"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "性能核心簇"}}}},
+    "detail.coreSummary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "%lld performance · %lld efficiency cores"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "%lld performans · %lld verimlilik çekirdeği"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "%lld производительных · %lld эффективных ядер"}},
+        "es": {"stringUnit": {"state": "translated", "value": "%lld núcleos de rendimiento · %lld de eficiencia"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "%lld cœurs performants · %lld économes"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "%lld núcleos de desempenho · %lld de eficiência"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "%lld 个性能核心 · %lld 个能效核心"}}
+      }
+    },
+    "detail.memorySummary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "%@ of %@ used"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "%@ / %@ kullanılıyor"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Используется %@ из %@"}},
+        "es": {"stringUnit": {"state": "translated", "value": "%@ de %@ en uso"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "%@ utilisés sur %@"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "%@ de %@ em uso"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "已使用 %@，共 %@"}}
+      }
+    },
+    "detail.diskSummary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "%@ · %@ available"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "%@ · %@ kullanılabilir"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "%@ · доступно %@"}},
+        "es": {"stringUnit": {"state": "translated", "value": "%@ · %@ disponibles"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "%@ · %@ disponibles"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "%@ · %@ disponíveis"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ · 可用 %@"}}
+      }
+    },
+    "detail.volumeCapacity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "%@ free of %@"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "%@ boş / %@"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Свободно %@ из %@"}},
+        "es": {"stringUnit": {"state": "translated", "value": "%@ libres de %@"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "%@ libres sur %@"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "%@ livres de %@"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "可用 %@，共 %@"}}
+      }
+    },
+    "detail.purgeableCapacity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "%@ purgeable"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "%@ temizlenebilir"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "%@ можно очистить"}},
+        "es": {"stringUnit": {"state": "translated", "value": "%@ purgables"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "%@ purgeables"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "%@ elimináveis"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 可清除"}}
+      }
+    },
+    "detail.peakRate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "peak %@"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "tepe %@"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "пик %@"}},
+        "es": {"stringUnit": {"state": "translated", "value": "pico %@"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "pic %@"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "pico %@"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "峰值 %@"}}
+      }
+    },
+    "detail.diskProcesses": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Top processes by disk activity"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Disk etkinliğine göre en yoğun işlemler"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Процессы по активности диска"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Procesos por actividad del disco"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Processus par activité du disque"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Processos por atividade do disco"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "磁盘活动最高的进程"}}
+      }
+    },
+    "detail.recentHistory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Recent history"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yakın geçmiş"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Недавняя история"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Historial reciente"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Historique récent"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Histórico recente"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "近期历史"}}
+      }
+    },
+    "detail.historyRange": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "History range"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Geçmiş aralığı"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Период истории"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Intervalo del historial"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Période de l’historique"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Intervalo do histórico"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "历史范围"}}
+      }
+    },
+    "detail.total": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Total"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Toplam"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Всего"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Total"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Total"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Total"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "总计"}}
+      }
+    },
+    "detail.performance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Performance"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Performans"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Производительность"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Rendimiento"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Performance"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Desempenho"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "性能"}}
+      }
+    },
+    "detail.efficiency": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Efficiency"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Verimlilik"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Эффективность"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Eficiencia"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Efficacité"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Eficiência"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "能效"}}
+      }
+    },
+    "detail.user": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "User"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Kullanıcı"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Пользователь"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Usuario"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Utilisateur"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Usuário"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "用户"}}
+      }
+    },
+    "detail.system": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "System"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Sistem"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Система"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Sistema"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Système"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Sistema"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "系统"}}
+      }
+    },
+    "detail.idle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Idle"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Boşta"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Простой"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Inactivo"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Inactif"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Ocioso"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "空闲"}}
+      }
+    },
+    "detail.coreUsage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Core %lld: %@"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Çekirdek %lld: %@"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Ядро %lld: %@"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Núcleo %lld: %@"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Cœur %lld : %@"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Núcleo %lld: %@"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "核心 %lld：%@"}}
+      }
+    },
+    "detail.loadAverage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Load Average"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yük Ortalaması"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Средняя нагрузка"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Carga media"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Charge moyenne"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Carga média"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "平均负载"}}
+      }
+    },
+    "detail.trendSummary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "avg %@ · peak %@"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "ort. %@ · tepe %@"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "ср. %@ · пик %@"}},
+        "es": {"stringUnit": {"state": "translated", "value": "media %@ · pico %@"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "moy. %@ · pic %@"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "média %@ · pico %@"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "平均 %@ · 峰值 %@"}}
+      }
+    },
+    "detail.cachedMemoryNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Inactive memory can be reclaimed when apps need it."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Uygulamalar ihtiyaç duyduğunda etkin olmayan bellek geri kazanılabilir."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Неактивная память может быть освобождена, когда она нужна приложениям."}},
+        "es": {"stringUnit": {"state": "translated", "value": "La memoria inactiva se puede recuperar cuando las apps la necesiten."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "La mémoire inactive peut être récupérée lorsque les apps en ont besoin."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "A memória inativa pode ser recuperada quando os apps precisarem."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "应用需要时可回收非活跃内存。"}}
+      }
+    },
+    "detail.pageIns": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Page ins/s"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Sayfa girişi/sn"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Ввод страниц/с"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Entradas de página/s"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Pages entrantes/s"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Entradas de página/s"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "页面读入/秒"}}
+      }
+    },
+    "detail.pageOuts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Page outs/s"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Sayfa çıkışı/sn"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Вывод страниц/с"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Salidas de página/s"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Pages sortantes/s"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Saídas de página/s"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "页面写出/秒"}}
+      }
+    },
+    "detail.inactive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Inactive"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Etkin değil"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Неактивно"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Inactiva"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Inactive"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Inativa"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "非活跃"}}
+      }
+    },
+    "detail.volumes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Volumes"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Birimler"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Тома"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Volúmenes"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Volumes"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Volumes"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "宗卷"}}
+      }
+    },
+    "detail.openVolume": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Open volume in Finder"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Birimi Finder’da aç"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Открыть том в Finder"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Abrir volumen en Finder"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Ouvrir le volume dans le Finder"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Abrir volume no Finder"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "在访达中打开宗卷"}}
+      }
+    },
+    "detail.hot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Hot"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Sıcak"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Горячо"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Caliente"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Chaud"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Quente"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "高温"}}
+      }
+    },
+    "detail.warm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Warm"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Ilık"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Тепло"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Templado"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Tiède"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Morno"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "温热"}}
+      }
+    },
+    "detail.normal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Normal"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Normal"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Нормально"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Normal"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Normal"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Normal"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "正常"}}
+      }
+    },
+    "detail.cpuTemperature": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "CPU Temperature"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "CPU Sıcaklığı"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Температура CPU"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Temperatura de CPU"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Température du CPU"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Temperatura da CPU"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "CPU 温度"}}
+      }
+    },
+    "detail.hottest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Hottest"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "En sıcak"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Максимум"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Más caliente"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Le plus chaud"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Mais quente"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "最高温度"}}
+      }
+    },
+    "detail.history": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "History"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Geçmiş"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "История"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Historial"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Historique"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Histórico"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "历史"}}
+      }
+    },
+    "detail.temperatures": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Temperatures"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Sıcaklıklar"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Температуры"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Temperaturas"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Températures"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Temperaturas"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "温度"}}
+      }
+    },
+    "detail.fanNumber": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Fan %lld"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Fan %lld"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Вентилятор %lld"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Ventilador %lld"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Ventilateur %lld"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Ventoinha %lld"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "风扇 %lld"}}
+      }
+    },
+    "detail.performanceCores": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "CPU Performance Cores"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "CPU Performans Çekirdekleri"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Производительные ядра CPU"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Núcleos de rendimiento de CPU"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Cœurs performants du CPU"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Núcleos de desempenho da CPU"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "CPU 性能核心"}}
+      }
+    },
+    "detail.efficiencyCores": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "CPU Efficiency Cores"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "CPU Verimlilik Çekirdekleri"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Энергоэффективные ядра CPU"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Núcleos de eficiencia de CPU"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Cœurs économes du CPU"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Núcleos de eficiência da CPU"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "CPU 能效核心"}}
+      }
+    },
+    "detail.ssd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "SSD"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "SSD"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "SSD"}},
+        "es": {"stringUnit": {"state": "translated", "value": "SSD"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "SSD"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "SSD"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "SSD"}}
+      }
+    },
+    "detail.palmRest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Palm Rest"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Avuç içi dayanağı"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Область под ладонями"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Reposamanos"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Repose-poignets"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Apoio para as mãos"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "掌托"}}
+      }
+    },
+    "detail.ambient": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Ambient"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Ortam"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Окружение"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Ambiente"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Ambiante"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Ambiente"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "环境"}}
+      }
+    },
+    "detail.systemPower": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "System Total Power"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Toplam Sistem Gücü"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Общая мощность системы"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Potencia total del sistema"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Puissance totale du système"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Potência total do sistema"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "系统总功率"}}
+      }
+    },
+    "detail.inputPower": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "DC In Power"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "DC Giriş Gücü"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Входная мощность DC"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Potencia de entrada CC"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Puissance d’entrée CC"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Potência de entrada CC"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "直流输入功率"}}
+      }
+    },
+    "detail.cpuPower": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "CPU Package Power"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "CPU Paket Gücü"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Мощность пакета CPU"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Potencia del paquete de CPU"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Puissance du boîtier CPU"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Potência do pacote da CPU"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "CPU 封装功率"}}
+      }
+    },
+    "detail.searchProcesses": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Search processes"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "İşlem ara"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Поиск процессов"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Buscar procesos"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Rechercher des processus"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Buscar processos"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "搜索进程"}}
+      }
+    },
+    "detail.noProcesses": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "No matching processes"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Eşleşen işlem yok"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Нет подходящих процессов"}},
+        "es": {"stringUnit": {"state": "translated", "value": "No hay procesos coincidentes"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Aucun processus correspondant"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Nenhum processo correspondente"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "没有匹配的进程"}}
+      }
+    },
     "device.hardware": {
       "extractionState": "manual",
       "localizations": {

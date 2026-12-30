@@ -334,6 +334,10 @@ pinned to an exact version in `Package.swift`, so nothing rests on the file.
   copying a driver's whole property dictionary to read one key is orders of magnitude
   more expensive.
 
+- **Sensors belong inside Device details.** Expanded temperature and power readings
+  are sampled only while a Device detail surface is visible, with balanced visibility
+  tokens. The Device overview card stays lightweight and does not request these reads.
+
 - **GPU belongs inside CPU details.** GPU remains an internal provider for detail readings,
   existing alerts, and CLI compatibility, but is not a separate Dashboard card or menu bar
   module. Old GPU-only placements migrate to CPU without replacing an existing CPU layout.

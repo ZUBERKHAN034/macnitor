@@ -61,12 +61,34 @@ enum MetricDetailReadings {
     }
 }
 
+/// Shared, bounded live ranges; the app does not keep a persistent history archive.
+struct MetricDetailHistoryPicker: View {
+    @Binding var seconds: Double
+
+    var body: some View {
+        HStack {
+            Text(String(localized: "detail.recentHistory", defaultValue: "Recent history"))
+                .font(.system(size: 9)).foregroundStyle(.tertiary)
+            Spacer()
+            Picker(String(localized: "detail.historyRange", defaultValue: "History range"), selection: $seconds) {
+                Text("1m").tag(60.0)
+                Text("5m").tag(300.0)
+            }
+            .labelsHidden().pickerStyle(.segmented).controlSize(.mini).fixedSize().tint(.orange)
+        }
+    }
+}
+
 struct MetricDetailChart: View {
     let samples: [MetricSample]
     var key: String? = nil
     var color: Color = .accentColor
     var floor: Double = 1
     var format: (Double) -> String = { MetricFormat.percent($0, decimals: 0) }
+
+    var height: CGFloat = 80
+    var showsAxis = true
+    var showsTimestamps = false
 
     private var readings: [(Date, Double?)] {
         samples.map { sample in
@@ -117,13 +139,14 @@ struct MetricDetailChart: View {
                     context.stroke(path, with: .color(color),
                                    style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
                 }
-                .frame(height: 80)
+                .frame(height: height)
                 .overlay {
                     if values.count < 2 {
                         Text(String(localized: "state.collecting", defaultValue: "Collecting"))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
+                if showsAxis {
                 VStack {
                     Text(format(maximum))
                     Spacer()
@@ -132,8 +155,10 @@ struct MetricDetailChart: View {
                     Text(format(0))
                 }
                 .font(.system(size: 9).monospacedDigit()).foregroundStyle(.tertiary)
-                .frame(height: 80)
+                .frame(height: height)
+                }
             }
+            if showsTimestamps {
             HStack {
                 if let first = points.first?.0, let last = points.last?.0, last > first {
                     Text(first, style: .time)
@@ -142,6 +167,7 @@ struct MetricDetailChart: View {
                 }
             }
             .font(.system(size: 9).monospacedDigit()).foregroundStyle(.tertiary)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "chart.recentTrend", defaultValue: "Recent trend"))

@@ -246,7 +246,7 @@ struct DashboardPopoverView: View {
                     width: 340
                 )
             } else {
-                DeviceDetailView(accent: .indigo, isLaptop: model.availableModules.contains(.battery))
+                DeviceDetailView(model: model, accent: .indigo, isLaptop: model.availableModules.contains(.battery))
                     .padding(12)
             }
             actionFooter

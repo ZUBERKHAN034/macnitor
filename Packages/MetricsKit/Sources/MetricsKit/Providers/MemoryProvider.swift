@@ -10,6 +10,7 @@ public final class MemoryProvider: MetricProvider, @unchecked Sendable {
     public let id: MetricID = .memory
     public let cost: SamplingCost = .light
 
+    private var previousPaging: (time: TimeInterval, input: UInt64, output: UInt64)?
     private let pageSize: Double
     private let totalMemory: Double
 
@@ -58,6 +59,14 @@ public final class MemoryProvider: MetricProvider, @unchecked Sendable {
             "free": free,
             "purgeable": purgeable
         ]
+
+        let now = ProcessInfo.processInfo.systemUptime
+        if let previous = previousPaging, now > previous.time,
+           stats.pageins >= previous.input, stats.pageouts >= previous.output {
+            detail["pageInsPerSecond"] = Double(stats.pageins - previous.input) / (now - previous.time)
+            detail["pageOutsPerSecond"] = Double(stats.pageouts - previous.output) / (now - previous.time)
+        }
+        previousPaging = (now, stats.pageins, stats.pageouts)
 
         // Swap usage (vm.swapusage) and the kernel's memory-pressure level
         // (1 = normal, 2 = warning, 4 = critical).

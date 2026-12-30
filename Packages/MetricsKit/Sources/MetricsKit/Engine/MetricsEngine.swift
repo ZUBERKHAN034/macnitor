@@ -64,6 +64,15 @@ public final class MetricsEngine: @unchecked Sendable {
         }
     }
 
+    /// Extra sensor groups are collected only while a detailed sensor surface needs them.
+    public func setExpandedSensorReadings(_ enabled: Bool) {
+        queue.async { [weak self] in
+            for provider in self?.providers ?? [] {
+                (provider as? SensorsProvider)?.expandedReadingsEnabled = enabled
+            }
+        }
+    }
+
     public func start(onBattery: Bool = false) {
         queue.async { [weak self] in
             guard let self else { return }

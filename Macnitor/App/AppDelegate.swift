@@ -287,6 +287,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.onOpenMetricDetail = { [weak self] metricID in
             self?.metricDetail.show(metricID: metricID)
         }
+        model.onDeviceDetailVisibilityChanged = { [weak self] in
+            self?.refreshEnergyGuardVisibility()
+        }
         model.onGPUDetailVisibilityChanged = { [weak self] in
             self?.refreshEnergyGuardVisibility()
         }
@@ -698,6 +701,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func refreshEnergyGuardVisibility() {
         var visible = Set<MetricID>()
         if model.hasVisibleGPUDetails { visible.insert(.gpu) }
+        if model.hasVisibleDeviceDetails { visible.formUnion([.sensors, .fans]) }
         for id in visibleDetailMetricIDs {
             switch id {
             case .cpu:

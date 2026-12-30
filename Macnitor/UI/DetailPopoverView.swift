@@ -1,3 +1,4 @@
+// Detail layouts adapted from Atobar (GPL-3.0). See ThirdParty/Atobar.
 import SwiftUI
 import MetricsKit
 
@@ -19,9 +20,12 @@ struct DetailPopoverView: View {
     var dashboardBackgroundOpacity = DashboardAppearance.defaultBackgroundOpacity
     @State private var copyConfirmationVisible = false
     @State private var visibilitySource = UUID()
-    @State private var selectedProcessor: MetricID = .cpu
+    @State private var selectedSeries = "total"
+    @State private var historySeconds: Double = 60
 
-    private var detailTint: Color { MetricDetailPalette.color(moduleID) }
+    private var detailTint: Color {
+        moduleID == .memory ? .green : (moduleID == .disk ? .cyan : MetricDetailPalette.color(moduleID))
+    }
 
     private var sample: MetricSample? { model.latest[moduleID] }
     private var state: MetricDataState {
@@ -48,7 +52,7 @@ struct DetailPopoverView: View {
                 .padding(.bottom, 2)
             }
             .scrollIndicators(.hidden)
-            .frame(maxHeight: 470)
+            .frame(maxHeight: 560)
             .fixedSize(horizontal: false, vertical: true)
             if !contextualActions.isEmpty {
                 contextualActionButtons
@@ -67,7 +71,7 @@ struct DetailPopoverView: View {
         }
         .onAppear { model.setGPUDetailVisible(moduleID == .cpu && model.supportsGPUDetails, source: visibilitySource) }
         .onChange(of: moduleID) { _, id in
-            selectedProcessor = .cpu
+            selectedSeries = "total"
             model.setGPUDetailVisible(id == .cpu && model.supportsGPUDetails, source: visibilitySource)
         }
         .onDisappear { model.setGPUDetailVisible(false, source: visibilitySource) }
@@ -81,76 +85,25 @@ struct DetailPopoverView: View {
     private var metricContent: some View {
         switch moduleID {
         case .cpu, .gpu:
-            MetricDetailSection(title: usageTitle) {
-                if moduleID == .cpu, model.supportsGPUDetails { processorTiles }
-                if selectedProcessor == .gpu, model.metricState(for: .gpu, isEnabled: true) != .live {
-                    MetricStatusBadge(state: model.metricState(for: .gpu, isEnabled: true))
-                }
-                historyChart(moduleID == .cpu ? selectedProcessor : moduleID)
-                MetricDetailFacts(rows: selectedProcessor == .gpu ? gpuRows : Array(rows.prefix(3)), columns: 3)
-            }
-            if moduleID == .cpu {
-                if !coreValues.isEmpty {
-                    MetricDetailSection(title: String(localized: "cpu.cores", defaultValue: "Cores"),
-                                        value: "\(coreValues.count)") {
-                        VStack(spacing: 4) {
-                            CoreBarsView(values: coreValues, accent: detailTint).frame(height: 38)
-                            HStack(spacing: 4) {
-                                ForEach(coreValues.indices, id: \.self) { index in
-                                    Text("\(index + 1)").font(.system(size: 8)).foregroundStyle(.tertiary)
-                                        .frame(maxWidth: .infinity)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                processSection
-            }
+            processorContent
         case .memory:
-            MetricDetailSection(title: String(localized: "detail.composition", defaultValue: "Composition")) {
-                memoryComposition
-                MetricDetailFacts(rows: Array(rows.prefix(6)), columns: 3)
-            }
-            MetricDetailSection(title: usageTitle) {
-                historyChart(.memory)
-                MetricDetailFacts(rows: Array(rows.dropFirst(6)), columns: 2)
-            }
-            processSection
+            memoryContent
         case .disk:
-            if sample?.detail["readRate"] != nil || sample?.detail["writeRate"] != nil {
-                MetricDetailSection(title: String(localized: "detail.activity", defaultValue: "Activity")) {
-                    ratePanel(String(localized: "disk.read", defaultValue: "Read"), key: "readRate", color: detailTint)
-                    Divider()
-                    ratePanel(String(localized: "disk.write", defaultValue: "Write"), key: "writeRate", color: .orange)
-                }
-            }
-            MetricDetailSection(title: String(localized: "detail.capacity", defaultValue: "Capacity")) {
-                CapacityBarView(
-                    used: sample?.detail["used"] ?? 0,
-                    purgeable: sample?.detail["purgeable"] ?? 0,
-                    total: sample?.detail["total"] ?? 0,
-                    accent: detailTint
-                )
-                MetricDetailFacts(rows: diskCapacityRows, columns: 3)
-                if let purgeable = sample?.detail["purgeable"], purgeable > 0 {
-                    fact(String(localized: "disk.purgeable", defaultValue: "Purgeable"), MetricFormat.storageBytes(purgeable))
-                }
-            }
+            diskContent
         case .network:
-            MetricDetailSection(title: String(localized: "detail.activity", defaultValue: "Activity")) {
+            AtobarDetail.PopoverCard(title: String(localized: "detail.activity", defaultValue: "Activity")) {
                 ratePanel(String(localized: "net.down", defaultValue: "Download"), key: "down", color: detailTint)
                 Divider()
                 ratePanel(String(localized: "net.up", defaultValue: "Upload"), key: "up", color: .orange)
             }
-            MetricDetailSection(title: String(localized: "detail.connection", defaultValue: "Connection")) {
+            AtobarDetail.PopoverCard(title: String(localized: "detail.connection", defaultValue: "Connection")) {
                 if let name = model.duoBarNetworkName, !name.isEmpty {
                     fact(String(localized: "Wi-Fi"), name)
                 }
                 ForEach(Array(rows.dropFirst(2)), id: \.0) { fact($0.0, $0.1) }
             }
         case .battery:
-            MetricDetailSection {
+            AtobarDetail.PopoverCard {
                 HStack(spacing: 12) {
                     batteryGauge
                     VStack(alignment: .leading, spacing: 3) {
@@ -174,17 +127,215 @@ struct DetailPopoverView: View {
                     fact(String(localized: "battery.power", defaultValue: "Power"), String(format: "%.1f W", watts))
                 }
             }
-            MetricDetailSection(title: MetricID.battery.localizedName) { historyChart(.battery) }
-            MetricDetailSection(title: String(localized: "battery.health", defaultValue: "Health")) {
+            AtobarDetail.PopoverCard(title: MetricID.battery.localizedName) { historyChart(.battery) }
+            AtobarDetail.PopoverCard(title: String(localized: "battery.health", defaultValue: "Health")) {
                 MetricDetailFacts(rows: rows.filter { $0.0 != String(localized: "battery.status", defaultValue: "Status") && $0.0 != batteryStatus.estimateLabel }, columns: 3)
             }
         case .fans, .sensors:
-            MetricDetailSection(title: String(localized: "detail.activity", defaultValue: "Activity")) {
-                MetricDetailChart(samples: model.historySamples(moduleID, count: 90), color: detailTint,
+            AtobarDetail.PopoverCard(title: String(localized: "detail.activity", defaultValue: "Activity")) {
+                MetricDetailChart(samples: recentSamples(moduleID), color: detailTint,
                                   floor: moduleID == .fans ? 1000 : 100,
                                   format: { moduleID == .fans ? String(format: "%.0f RPM", $0) : String(format: "%.0f°C", $0) })
             }
-            MetricDetailSection { MetricDetailFacts(rows: rows) }
+            AtobarDetail.PopoverCard { MetricDetailFacts(rows: rows) }
+        }
+    }
+
+    // Layout adapted from Atobar's CPU, memory, and disk sections (GPL-3.0).
+    // Macnitor supplies samples and owns bounded history and process tasks.
+    private static let coreKinds = AtobarCoreTopology.kinds(
+        clusterTypes: AtobarCoreTopology.readClusterTypes(),
+        totalCores: ProcessInfo.processInfo.processorCount, perfLevel1Count: nil
+    )
+
+    private func recentSamples(_ id: MetricID) -> [MetricSample] {
+        let samples = model.historySamples(id, count: model.engine.store.capacity)
+        guard let end = samples.last?.timestamp else { return [] }
+        return samples.filter { end.timeIntervalSince($0.timestamp) <= historySeconds }
+    }
+
+    private var historyPicker: some View {
+        MetricDetailHistoryPicker(seconds: $historySeconds)
+    }
+
+    private func processorValue(_ sample: MetricSample, series: String) -> Double? {
+        if series == "total" { return sample.value }
+        let kind: AtobarCoreKind = series == "performance" ? .performance : .efficiency
+        let values = Self.coreKinds.indices.filter { Self.coreKinds[$0] == kind }
+            .compactMap { sample.detail["core\($0)"] }
+        return values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
+    }
+
+    private var processorHistory: [MetricSample] {
+        recentSamples(moduleID).map {
+            MetricSample(timestamp: $0.timestamp, value: processorValue($0, series: selectedSeries) ?? .nan)
+        }
+    }
+
+    private var processorTiles: [AtobarDetail.MetricTile] {
+        let definitions: [(String, String, Color)] = [
+            ("total", String(localized: "detail.total", defaultValue: "Total"), .blue),
+            ("performance", String(localized: "detail.performance", defaultValue: "Performance"), .indigo),
+            ("efficiency", String(localized: "detail.efficiency", defaultValue: "Efficiency"), .teal)
+        ]
+        return definitions.map { id, label, color in
+            AtobarDetail.MetricTile(id: id, label: label.uppercased(),
+                value: sample.flatMap { processorValue($0, series: id) }.map { MetricFormat.percent($0, decimals: 0) } ?? "–",
+                values: recentSamples(.cpu).compactMap { processorValue($0, series: id) }, color: color, maxValue: 1)
+        }
+    }
+
+    @ViewBuilder private var processorContent: some View {
+        AtobarDetail.PopoverCard(title: usageTitle, trailing: trendSummary(processorHistory)) {
+            if moduleID == .cpu, Self.coreKinds.contains(.efficiency) {
+                AtobarDetail.MetricTileRow(tiles: processorTiles, selection: $selectedSeries)
+            }
+            MetricDetailChart(samples: processorHistory, color: selectedSeries == "performance" ? .indigo : selectedSeries == "efficiency" ? .teal : .blue)
+            historyPicker
+            AtobarDetail.StatGrid(items: [
+                .init(label: String(localized: "detail.user", defaultValue: "User"), value: reading("user", format: percent), dot: .blue),
+                .init(label: String(localized: "detail.system", defaultValue: "System"), value: reading("system", format: percent), dot: .red),
+                .init(label: String(localized: "detail.idle", defaultValue: "Idle"), value: reading("idle", format: percent))
+            ])
+        }
+        if moduleID == .cpu {
+            AtobarFrequencyView()
+            if !coreValues.isEmpty {
+                AtobarDetail.PopoverCard(title: String(localized: "cpu.cores", defaultValue: "Cores"), trailing: String(coreValues.count)) {
+                    VStack(spacing: 4) {
+                        HStack(alignment: .bottom, spacing: 3) {
+                            ForEach(coreDisplayOrder, id: \.self) { index in
+                                GeometryReader { geometry in
+                                    ZStack(alignment: .bottom) {
+                                        RoundedRectangle(cornerRadius: 2).fill(.primary.opacity(0.07))
+                                        RoundedRectangle(cornerRadius: 2).fill(coreColor(index))
+                                            .frame(height: max(2, geometry.size.height * coreValues[index]))
+                                    }
+                                }
+                                .help(String(localized: "detail.coreUsage", defaultValue: "Core \(index + 1): \(MetricFormat.percent(coreValues[index], decimals: 0))"))
+                            }
+                        }.frame(height: 38)
+                        HStack(spacing: 3) {
+                            ForEach(coreDisplayOrder, id: \.self) { index in
+                                Text(coreLetter(index)).font(.system(size: 8, weight: .medium))
+                                    .foregroundStyle(.tertiary).frame(maxWidth: .infinity)
+                            }
+                        }
+                    }
+                }
+            }
+            AtobarDetail.PopoverCard(title: String(localized: "detail.loadAverage", defaultValue: "Load Average")) {
+                AtobarDetail.StatGrid(items: [("1 min", "load1"), ("5 min", "load5"), ("15 min", "load15")].map {
+                    .init(label: $0.0, value: reading($0.1) { String(format: "%.2f", $0) })
+                })
+            }
+            if model.supportsGPUDetails {
+                AtobarDetail.PopoverCard(title: MetricID.gpu.localizedName,
+                    trailing: MetricDetailReadings.value(model.latest[.gpu], key: nil, format: percent)) {
+                    MetricDetailChart(samples: recentSamples(.gpu), color: .purple)
+                    MetricDetailFacts(rows: gpuRows)
+                }
+            }
+            processSection
+        }
+    }
+
+    private var coreDisplayOrder: [Int] {
+        let known = AtobarCoreTopology.displayOrder(Self.coreKinds).filter { $0 < coreValues.count }
+        return known + coreValues.indices.filter { !known.contains($0) }
+    }
+    private func coreColor(_ index: Int) -> Color {
+        guard Self.coreKinds.indices.contains(index) else { return .gray }
+        switch Self.coreKinds[index] { case .performance: return .indigo; case .efficiency: return .teal; case .middle: return .purple; case .other: return .gray }
+    }
+    private func coreLetter(_ index: Int) -> String {
+        guard Self.coreKinds.indices.contains(index) else { return "?" }
+        switch Self.coreKinds[index] { case .performance: return "P"; case .efficiency: return "E"; case .middle: return "M"; case .other: return "?" }
+    }
+    private func reading(_ key: String, format: (Double) -> String) -> String {
+        MetricDetailReadings.value(sample, key: key, format: format)
+    }
+    private func percent(_ value: Double) -> String { MetricFormat.percent(value, decimals: 1) }
+    private func trendSummary(_ samples: [MetricSample]) -> String? {
+        let values = samples.map(\.value).filter(\.isFinite)
+        guard let peak = values.max(), !values.isEmpty else { return nil }
+        let average = MetricFormat.percent(values.reduce(0, +) / Double(values.count), decimals: 0)
+        let maximum = MetricFormat.percent(peak, decimals: 0)
+        return String(localized: "detail.trendSummary", defaultValue: "avg \(average) · peak \(maximum)")
+    }
+
+    private var memoryContent: some View {
+        Group {
+            AtobarDetail.PopoverCard(title: String(localized: "detail.composition", defaultValue: "Composition")) {
+                AtobarDetail.SegmentedUsageBar(segments: memorySegments, legendColumns: 3)
+                Text(String(localized: "detail.cachedMemoryNote", defaultValue: "Inactive memory can be reclaimed when apps need it."))
+                    .font(.system(size: 9)).foregroundStyle(.tertiary)
+            }
+            AtobarDetail.PopoverCard(title: String(localized: "mem.pressure", defaultValue: "Pressure"),
+                trailing: sample?.detail["pressureLevel"].map(Self.pressureLabel),
+                trailingColor: (sample?.detail["pressureLevel"] ?? 0) >= 2 ? .orange : .green) {
+                MetricDetailChart(samples: recentSamples(.memory), key: "pressurePercent", color: .green, floor: 100,
+                    format: { String(format: "%.0f%%", $0) })
+                historyPicker
+                AtobarDetail.StatGrid(items: [
+                    .init(label: String(localized: "mem.swap", defaultValue: "Swap"), value: reading("swapUsed", format: MetricFormat.bytes)),
+                    .init(label: String(localized: "detail.pageIns", defaultValue: "Page ins/s"), value: reading("pageInsPerSecond") { String(format: "%.0f", $0) }),
+                    .init(label: String(localized: "detail.pageOuts", defaultValue: "Page outs/s"), value: reading("pageOutsPerSecond") { String(format: "%.0f", $0) })
+                ])
+            }
+            processSection
+        }
+    }
+
+    private var memorySegments: [AtobarDetail.UsageSegment] {
+        let detail = sample?.detail ?? [:]
+        let total = max(detail["total"] ?? 1, 1)
+        let definitions: [(String, String, Color, Bool)] = [
+            ("active", String(localized: "mem.active", defaultValue: "Active"), .green, false),
+            ("wired", String(localized: "mem.wired", defaultValue: "Wired"), .green.opacity(0.65), false),
+            ("compressed", String(localized: "mem.compressed", defaultValue: "Compressed"), .green.opacity(0.4), false),
+            ("inactive", String(localized: "detail.inactive", defaultValue: "Inactive"), .green, true),
+            ("free", String(localized: "mem.free", defaultValue: "Free"), .primary.opacity(0.2), false)
+        ]
+        return definitions.map { key, label, color, hatched in
+            .init(label: label, fraction: (detail[key] ?? 0) / total, color: color,
+                  detail: reading(key, format: MetricFormat.bytes), hatched: hatched)
+        }
+    }
+
+    private static let volumeName = (try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeNameKey]))?.volumeName ?? "–"
+    private var diskContent: some View {
+        Group {
+            AtobarDetail.PopoverCard(title: String(localized: "detail.activity", defaultValue: "Activity")) {
+                ratePanel(String(localized: "disk.read", defaultValue: "Read"), key: "readRate", color: .cyan)
+                ratePanel(String(localized: "disk.write", defaultValue: "Write"), key: "writeRate", color: .orange)
+                historyPicker
+            }
+            AtobarDetail.PopoverCard {
+                TopProcessesView(mode: .disk, accent: .cyan)
+            }
+            AtobarDetail.PopoverCard(title: String(localized: "detail.volumes", defaultValue: "Volumes")) {
+                HStack {
+                    Text(Self.volumeName).font(.system(size: 11, weight: .medium))
+                    Spacer(minLength: 4)
+                    Text(String(localized: "detail.volumeCapacity", defaultValue: "\(reading("free", format: MetricFormat.storageBytes)) free of \(reading("total", format: MetricFormat.storageBytes))"))
+                        .font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
+                    Button { NSWorkspace.shared.open(URL(fileURLWithPath: "/")) } label: {
+                        Image(systemName: "folder").foregroundStyle(.orange)
+                    }.buttonStyle(.plain).help(String(localized: "detail.openVolume", defaultValue: "Open volume in Finder"))
+                }
+                let total = max(sample?.detail["total"] ?? 1, 1)
+                let purgeable = sample?.detail["purgeable"] ?? 0
+                // DiskProvider already excludes reclaimable space from used bytes.
+                // The striped segment adds that space back beside the solid fill.
+                AtobarDetail.CapacityBar(fraction: (sample?.detail["used"] ?? 0) / total,
+                    color: .cyan, hatchedFraction: purgeable / total, height: 6)
+                if let purgeable = sample?.detail["purgeable"], purgeable > 0 {
+                    Label(String(localized: "detail.purgeableCapacity", defaultValue: "\(MetricFormat.storageBytes(purgeable)) purgeable"), systemImage: "line.diagonal")
+                        .font(.system(size: 9)).foregroundStyle(.tertiary)
+                        .help(String(localized: "disk.purgeable", defaultValue: "Purgeable"))
+                }
+            }
         }
     }
 
@@ -193,57 +344,26 @@ struct DetailPopoverView: View {
     }
 
     private var batteryGauge: some View {
-        HStack(spacing: 2) {
-            ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 6).strokeBorder(.secondary.opacity(0.5), lineWidth: 1.5)
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(detailTint)
-                    .frame(width: 58 * min(max(sample?.value ?? 0, 0), 1))
-                    .padding(4)
-                if batteryStatus == .charging {
-                    Image(systemName: "bolt.fill").font(.system(size: 19, weight: .bold))
-                        .foregroundStyle(.primary).frame(maxWidth: .infinity)
-                }
-            }
-            .frame(width: 66, height: 30)
-            Capsule().fill(.secondary.opacity(0.5)).frame(width: 3, height: 11)
-        }
-        .accessibilityHidden(true)
-    }
-
-    private var processorTiles: some View {
-        HStack(spacing: 6) {
-            ForEach([MetricID.cpu, .gpu], id: \.self) { id in
-                Button { selectedProcessor = id } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(id.localizedName).font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(selectedProcessor == id ? MetricDetailPalette.color(id) : .secondary)
-                        MetricDetailNumber(value: MetricDetailReadings.value(model.latest[id], key: nil) {
-                            MetricFormat.percent($0, decimals: 0)
-                        }, size: 14)
-                        SparklineView(values: model.history(id, count: 30), accent: MetricDetailPalette.color(id), scaleFloor: 1)
-                            .frame(height: 12)
-                    }
-                    .padding(7)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(selectedProcessor == id ? MetricDetailPalette.color(id).opacity(0.12) : Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 7))
-                    .overlay(alignment: .bottom) {
-                        if selectedProcessor == id { Capsule().fill(MetricDetailPalette.color(id)).frame(height: 2).padding(.horizontal, 8) }
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selectedProcessor == id ? .isSelected : [])
-            }
-        }
+        AtobarDetail.BatteryGlyph(fraction: sample?.value ?? 0, charging: batteryStatus == .charging,
+            color: .green, width: 64)
     }
 
     private var headerSubtitle: String {
         switch moduleID {
         case .cpu:
+            let performance = Self.coreKinds.filter { $0 == .performance }.count
+            let efficiency = Self.coreKinds.filter { $0 == .efficiency }.count
+            if efficiency > 0 {
+                return String(localized: "detail.coreSummary", defaultValue: "\(performance) performance · \(efficiency) efficiency cores")
+            }
             return "\(String(localized: "cpu.cores", defaultValue: "Cores")): \(coreValues.isEmpty ? "–" : String(coreValues.count))"
-        case .memory, .disk:
-            let format = moduleID == .disk ? MetricFormat.storageBytes : MetricFormat.bytes
-            return "\(MetricDetailReadings.value(sample, key: "used", format: format)) / \(MetricDetailReadings.value(sample, key: "total", format: format))"
+        case .memory:
+            let used = reading("used", format: MetricFormat.bytes)
+            let total = reading("total", format: MetricFormat.bytes)
+            return String(localized: "detail.memorySummary", defaultValue: "\(used) of \(total) used")
+        case .disk:
+            let available = reading("free", format: MetricFormat.storageBytes)
+            return String(localized: "detail.diskSummary", defaultValue: "\(Self.volumeName) · \(available) available")
         case .battery: return batteryStatus.localizedName
         case .network: return model.duoBarNetworkName ?? localAddress?.interface ?? "–"
         case .gpu: return String(localized: "detail.usage", defaultValue: "Usage")
@@ -263,13 +383,16 @@ struct DetailPopoverView: View {
     }
 
     private var processSection: some View {
-        MetricDetailSection {
+        AtobarDetail.PopoverCard {
             TopProcessesView(mode: moduleID == .cpu ? .cpu : .memory, accent: detailTint)
         }
     }
 
     private func historyChart(_ id: MetricID) -> some View {
-        MetricDetailChart(samples: model.historySamples(id, count: 90), color: MetricDetailPalette.color(id))
+        VStack(spacing: 8) {
+            MetricDetailChart(samples: recentSamples(id), color: MetricDetailPalette.color(id))
+            historyPicker
+        }
     }
 
     private func ratePanel(_ title: String, key: String, color: Color) -> some View {
@@ -278,12 +401,16 @@ struct DetailPopoverView: View {
                 Circle().fill(color).frame(width: 6, height: 6).accessibilityHidden(true)
                 Text(title).font(.system(size: 11)).foregroundStyle(.secondary)
                 Spacer()
+                if let peak = recentSamples(moduleID).compactMap({ $0.detail[key] }).filter(\.isFinite).max() {
+                    Text(String(localized: "detail.peakRate", defaultValue: "peak \(MetricFormat.bytesPerSecond(peak))"))
+                        .font(.system(size: 9)).foregroundStyle(.tertiary)
+                }
                 Text(MetricDetailReadings.value(sample, key: key, format: MetricFormat.bytesPerSecond))
                     .font(.system(size: 14, weight: .semibold).monospacedDigit())
             }
-            MetricDetailChart(samples: model.historySamples(moduleID, count: 90), key: key,
+            MetricDetailChart(samples: recentSamples(moduleID), key: key,
                               color: color, floor: SparklineScale.networkFloor,
-                              format: MetricFormat.bytesPerSecond)
+                              format: MetricFormat.bytesPerSecond, height: 40, showsAxis: false)
         }
     }
 
@@ -296,57 +423,18 @@ struct DetailPopoverView: View {
         .font(.system(size: 11))
     }
 
-    private var memoryComposition: some View {
-        let detail = sample?.detail ?? [:]
-        let total = max(detail["total"] ?? 0, 1)
-        let segments = ["active", "wired", "compressed"]
-        return GeometryReader { geometry in
-            HStack(spacing: 1) {
-                ForEach(Array(segments.enumerated()), id: \.offset) { index, key in
-                    Rectangle().fill(detailTint.opacity(1 - Double(index) * 0.25))
-                        .frame(width: max(0, geometry.size.width * min(max((detail[key] ?? 0) / total, 0), 1)))
-                }
-                Spacer(minLength: 0)
-            }
-            .background(.primary.opacity(0.08))
-            .clipShape(Capsule())
-        }
-        .frame(height: 8)
-        .accessibilityHidden(true)
-    }
-
     private var coreValues: [Double] {
         guard let detail = sample?.detail else { return [] }
         return (0..<Int(detail["coreCount"] ?? 0)).compactMap { detail["core\($0)"] }
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
-            Image(systemName: MetricSymbol.name(for: moduleID))
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(detailTint)
-                .frame(width: 30, height: 30)
-                .background(detailTint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(moduleID.localizedName).font(.system(size: 13, weight: .semibold))
-                Text(headerSubtitle).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-                if state != .live { MetricStatusBadge(state: state) }
-            }
-            Spacer(minLength: 4)
-            MetricDetailNumber(value: primaryValueString)
-        }
+        AtobarDetail.MetricHeader(
+            symbol: MetricSymbol.name(for: moduleID), title: moduleID.localizedName,
+            subtitle: headerSubtitle, value: primaryValueString, tint: detailTint
+        )
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
-    }
-
-    private var diskCapacityRows: [(String, String)] {
-        guard sample != nil else { return [] }
-        return [
-            (String(localized: "disk.used", defaultValue: "Used"), MetricDetailReadings.value(sample, key: "used", format: MetricFormat.storageBytes)),
-            (String(localized: "disk.free", defaultValue: "Free"), MetricDetailReadings.value(sample, key: "free", format: MetricFormat.storageBytes)),
-            (String(localized: "disk.total", defaultValue: "Total"), MetricDetailReadings.value(sample, key: "total", format: MetricFormat.storageBytes))
-        ]
     }
 
     private var footer: some View {
@@ -442,6 +530,9 @@ struct DetailPopoverView: View {
     private var primaryValueString: String {
         if moduleID == .sensors, let sample {
             return String(format: "%.1f°C", sample.value)
+        }
+        if [.cpu, .gpu, .memory, .disk, .battery].contains(moduleID), let sample, sample.value.isFinite {
+            return MetricFormat.percent(sample.value, decimals: 0)
         }
         return DashboardFormat.primaryValue(for: moduleID, sample: sample)
     }

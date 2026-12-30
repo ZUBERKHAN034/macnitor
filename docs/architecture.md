@@ -637,12 +637,21 @@ macnitor/
 ```
 
 Metric detail panels use a shared header, inset sections, timestamped history charts,
-statistic grids, and optional process lists, inspired by Atobar’s module popovers. They
-use only Macnitor providers; missing fields are dashes and gaps in charts. History comes
-from the existing bounded in-memory store. CPU includes GPU; legacy GPU detail links
-resolve to CPU. The Dashboard overview and DuoBar retain their existing appearance.
+statistic grids, and optional process lists, using adapted Atobar GPL-3.0 components.
+The original upstream source files and license are retained under `ThirdParty/Atobar`.
+Panels use Macnitor providers and the demand-driven frequency sampler described below;
+missing fields are dashes and gaps in charts. History comes
+from a bounded in-memory store (360 samples per metric in the app), with one- and
+five-minute live windows and no disk archive. CPU includes GPU; legacy GPU detail links
+resolve to CPU. CPU cluster frequency uses Atobar’s lazy IOReport sampler on a utility
+task, with no root permission and no sampling after the CPU detail closes. The Dashboard
+overview and DuoBar retain their existing appearance.
 
 The Device card opens a Device detail panel with the Mac model identifier, chip, core
 count, installed memory, macOS version, and uptime. Hardware facts are read once per
 presentation; uptime updates once a minute. Its System Information action opens the
-macOS utility. Device remains a Dashboard-only card and does not start metric sampling.
+macOS utility. Device remains a Dashboard-only card. Its detail panel also hosts sensor
+temperatures, power readings, history with average/peak summaries and the shared live
+range selector, and read-only fans. A balanced visibility token
+enables expanded SMC sampling only while Device details is open; the overview card
+never starts this work. Closing the last Device detail releases that sampling demand.

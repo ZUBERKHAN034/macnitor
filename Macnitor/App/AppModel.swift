@@ -34,6 +34,23 @@ final class AppModel {
         }
     }
 
+    var supportsSensorDetails: Bool { availableMetricIDs.contains(.sensors) }
+    private var deviceDetailSources: Set<UUID> = []
+    var hasVisibleDeviceDetails: Bool { !deviceDetailSources.isEmpty }
+    @ObservationIgnored var onDeviceDetailVisibilityChanged: (() -> Void)?
+
+    func setDeviceDetailVisible(_ visible: Bool, source: UUID) {
+        let wasVisible = hasVisibleDeviceDetails
+        if visible { deviceDetailSources.insert(source) } else { deviceDetailSources.remove(source) }
+        guard wasVisible != hasVisibleDeviceDetails else { return }
+        engine.setExpandedSensorReadings(hasVisibleDeviceDetails)
+        refreshActiveMetrics()
+        onDeviceDetailVisibilityChanged?()
+        if hasVisibleDeviceDetails {
+            engine.requestRefresh(for: availableMetricIDs.intersection([.sensors, .fans]), includingHeavy: true)
+        }
+    }
+
     /// The latest sample per module (read by the menu bar + popover).
     var latest: [MetricID: MetricSample] = [:]
 
@@ -770,7 +787,8 @@ final class AppModel {
         // detail sections rather than separate menu bar or Dashboard modules.
         self.availableModules = available.filter { $0 != .sensors && $0 != .gpu }
 
-        let engine = MetricsEngine()
+        // Bounded live storage covers the detail panels’ five-minute range at 1 Hz.
+        let engine = MetricsEngine(store: MetricStore(capacity: 360))
         engine.register(availableProviders, alreadyFiltered: true)
         self.engine = engine
 
@@ -980,6 +998,7 @@ final class AppModel {
     /// popovers, the dashboard, and optional menu bar components show them.
     private func refreshActiveMetrics() {
         var active = enabledModules
+        if hasVisibleDeviceDetails { active.formUnion(availableMetricIDs.intersection([.sensors, .fans])) }
         if hasVisibleGPUDetails, supportsGPUDetails {
             active.insert(.gpu)
         }

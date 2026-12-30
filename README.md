@@ -5,7 +5,7 @@ https://github.com/user-attachments/assets/56f41038-7016-4809-9efa-78a0bade66e7
 <p>
   <img alt="Platform: macOS 15+" src="https://img.shields.io/badge/macOS-15%2B-000000?style=flat-square&logo=apple&logoColor=white">
   <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-F05138?style=flat-square&logo=swift&logoColor=white">
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square"></a>
+  <a href="ThirdParty/Atobar/README.md"><img alt="License: GPL-3.0 combined app" src="https://img.shields.io/badge/app-GPL--3.0-2ea44f?style=flat-square"></a>
   <a href="https://github.com/sponsors/farukkamcici"><img alt="Sponsor on GitHub" src="https://img.shields.io/badge/sponsor-EA4AAA?style=flat-square&logo=githubsponsors&logoColor=white"></a>
   <a href="https://github.com/farukkamcici/mectrics/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/farukkamcici/mectrics/total?style=flat-square&color=0969da"></a>
   <a href="https://github.com/farukkamcici/mectrics/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/farukkamcici/mectrics/actions/workflows/ci.yml/badge.svg"></a>
@@ -315,7 +315,7 @@ issue asking for one of them will be closed with a link here rather than a debat
 - **A window.** The menu bar is the interface. There is no Dock icon and no main window,
   and that is a design decision rather than a missing feature.
 
-Forks are welcome to disagree with every line of this. That is what the MIT license is for.
+Forks are welcome to make different product choices under the applicable licenses.
 
 ## Contributing
 
@@ -346,4 +346,6 @@ source monitor can be excellent, and iStat Menus for the depth people expect. Bu
 
 ## License
 
-[MIT](LICENSE) © Faruk Kamçıcı
+The original Macnitor code is [MIT](LICENSE) © Faruk Kamçıcı. Detail components
+incorporate [Atobar GPL-3.0 code](ThirdParty/Atobar/README.md); the combined application
+is distributed under GPL-3.0 terms, with corresponding source and notices.
