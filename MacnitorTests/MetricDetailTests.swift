@@ -3,6 +3,82 @@ import XCTest
 @testable import Macnitor
 
 final class MetricDetailTests: XCTestCase {
+    func testListeningPortsMergeDualStackAndDropExitedProcesses() {
+        let raw: [AtobarRawListener] = [
+            .init(pid: 42, port: 8000, address: "127.0.0.1", isIPv6: false),
+            .init(pid: 42, port: 8000, address: "::", isIPv6: true),
+            .init(pid: 42, port: 7000, address: "::1", isIPv6: true),
+            .init(pid: 99, port: 9000, address: "0.0.0.0", isIPv6: false)
+        ]
+        let rows = AtobarListeningPortMath.merge(raw) { pid in
+            guard pid == 42 else { return nil }
+            return ("Example", AtobarProcessIdentity(pid: pid, startTime: 1, uid: 501,
+                path: "/Applications/Example.app/Contents/MacOS/Example"))
+        }
+        XCTAssertEqual(rows.map(\.port), [7000, 8000])
+        XCTAssertEqual(rows.map(\.scope), [.localhost, .all])
+        XCTAssertEqual(rows.last?.appBundlePath, "/Applications/Example.app")
+        XCTAssertEqual(AtobarListeningPortMath.hostPort(fromNetworkOrder: Int32(UInt16(8000).bigEndian)), 8000)
+    }
+
+    func testAccessoryPartsKeepLowestEarbudAndMergeDuplicateHIDDevice() {
+        let parts: [AtobarAccessoryBatteryEntry] = [
+            .init(groupKey: "buds", name: "Earbuds", part: .left, percent: 60, isCharging: false, category: "Bluetooth"),
+            .init(groupKey: "buds", name: "Earbuds", part: .right, percent: 40, isCharging: false, category: "Bluetooth"),
+            .init(groupKey: "buds", name: "Earbuds", part: .chargingCase, percent: 90, isCharging: true, category: "Bluetooth")
+        ]
+        let devices = AtobarAccessoryBattery.group(parts)
+        XCTAssertEqual(devices.count, 1)
+        XCTAssertEqual(devices.first?.percent, 40)
+        XCTAssertEqual(devices.first?.leftPercent, 60)
+        XCTAssertEqual(devices.first?.casePercent, 90)
+        XCTAssertEqual(devices.first?.isCharging, true)
+        let merged = AtobarAccessoryBattery.merge(accessories: devices,
+            hid: [.init(id: "duplicate", name: " Earbuds ", percent: 50),
+                  .init(id: "mouse", name: "Mouse", percent: 70)])
+        XCTAssertEqual(merged.map(\.name), ["Earbuds", "Mouse"])
+    }
+
+    func testAccessoryReadingRejectsMissingOrMalformedCapacity() {
+        XCTAssertNil(AtobarAccessoryBattery.entry(from: ["Type": "Accessory Source"]))
+        XCTAssertNil(AtobarAccessoryBattery.entry(from: ["Type": "Accessory Source",
+            "Current Capacity": Double.nan, "Max Capacity": 100]))
+        XCTAssertNil(AtobarAccessoryBattery.entry(from: ["Type": "Accessory Source",
+            "Current Capacity": 50, "Max Capacity": 0]))
+        let measured = AtobarAccessoryBattery.entry(from: ["Type": "Accessory Source",
+            "Current Capacity": 0, "Max Capacity": 100])
+        XCTAssertEqual(measured?.percent, 0)
+    }
+
+    func testPowerFlowUsesSignedCurrentAndKeepsMissingRailsAbsent() {
+        let flow = AtobarPowerFlow.fromBatteryReadings(["voltage": 12, "amperage": -500])
+        XCTAssertEqual(flow.batteryWatts, -6)
+        XCTAssertNil(flow.adapterWatts)
+        XCTAssertNil(flow.systemWatts)
+        XCTAssertNil(AtobarPowerFlow.fromBatteryReadings(["powerWatts": 6]).batteryWatts)
+        XCTAssertEqual(AtobarPowerFlow.fromBatteryReadings(["voltage": 12, "amperage": 0]).batteryWatts, 0)
+        XCTAssertEqual(AtobarPowerFlow.fromBatteryReadings(["voltage": 12, "amperage": 500]).batteryWatts, 6)
+        XCTAssertNil(AtobarPowerFlow.fromBatteryReadings(["voltage": .nan, "amperage": 500]).batteryWatts)
+    }
+
+    func testPinnedPortsKeepStoppedListenersVisibleAndDeduplicatePins() {
+        let entries = AtobarPinnedPorts.merge(scan: [], pinned: [8000, 7000, 8000])
+        XCTAssertEqual(entries.map(\.port), [8000, 7000])
+        XCTAssertTrue(entries.allSatisfy { $0.isPinned && $0.row == nil })
+        XCTAssertEqual(AtobarPinnedPorts.toggled([8000, 7000], port: 8000), [7000])
+    }
+
+    func testStopDoesNotSignalReusedPIDsOrOtherUsers() {
+        let target = AtobarProcessTarget(pid: 42, startTime: 100, uid: 501,
+            executablePath: "/usr/local/bin/server", bundleIdentifier: nil)
+        let signaller = AtobarProcessSignaller(currentStartTime: { _ in 200 }, send: { _, _ in
+            preconditionFailure("A reused PID must never be signalled")
+        })
+        XCTAssertEqual(signaller.signal(15, to: target), .replaced)
+        XCTAssertFalse(AtobarProcessActionPolicy.allows(target, ownUID: 502, ownPID: 99))
+        XCTAssertFalse(AtobarProcessActionPolicy.allows(target, ownUID: 501, ownPID: 42))
+    }
+
     func testGPUOnlyLayoutMovesToCPUAndMigrationIsIdempotent() {
         let first = MenuBarPlacement.mergingGPUIntoCPU(
             components: [.gpu: [.temperature]], grouped: [.gpu, .disk],

@@ -1002,10 +1002,7 @@ private struct DashboardBatteryIcon: View {
                 .trim(from: 0, to: chargeFraction)
                 .stroke(accent, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-            DashboardBatteryLiquid(fraction: chargeFraction)
-                .fill(LinearGradient(colors: [accent.opacity(0.48), accent.opacity(0.18)],
-                    startPoint: .bottom, endPoint: .top))
-                .clipShape(Circle())
+            DashboardBatteryLiquidAnimation(fraction: chargeFraction, accent: accent)
                 .padding(5)
             Text(percentage)
                 .font(.system(size: 16, weight: .bold, design: .rounded))
@@ -1034,19 +1031,75 @@ private struct DashboardBatteryIcon: View {
     }
 }
 
-/// A static curved surface keeps the liquid appearance inexpensive to render.
+/// Only the liquid leaf redraws, and its clock stops when the card leaves the screen.
+private struct DashboardBatteryLiquidAnimation: View {
+    let fraction: Double
+    let accent: Color
+    @State private var isVisible = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30,
+            paused: !isVisible || reduceMotion || fraction <= 0)) { timeline in
+            DashboardBatteryLiquidFrame(fraction: fraction,
+                elapsed: reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate,
+                accent: accent)
+        }
+        .onAppear { isVisible = true }
+        .onDisappear { isVisible = false }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Two moving wave layers and five deterministic bubbles, clipped to the liquid.
+private struct DashboardBatteryLiquidFrame: View {
+    let fraction: Double
+    let elapsed: TimeInterval
+    let accent: Color
+
+    var body: some View {
+        Canvas { context, size in
+            guard fraction > 0 else { return }
+            let bounds = CGRect(origin: .zero, size: size)
+            let phase = elapsed.truncatingRemainder(dividingBy: 4) / 4 * 2 * .pi
+            let back = DashboardBatteryLiquid(fraction: fraction, phase: -phase + .pi / 2).path(in: bounds)
+            let front = DashboardBatteryLiquid(fraction: fraction, phase: phase).path(in: bounds)
+            context.fill(back, with: .color(accent.opacity(0.22)))
+            context.fill(front, with: .linearGradient(
+                Gradient(colors: [accent.opacity(0.25), accent.opacity(0.65)]),
+                startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+            context.clip(to: front)
+            for index in 0..<5 {
+                let period = 3.6 + Double(index) * 0.7
+                let progress = (elapsed / period + Double(index) * 0.21).truncatingRemainder(dividingBy: 1)
+                let radius = 0.9 + Double(index % 3) * 0.35
+                let x = size.width * (0.18 + Double(index) * 0.16)
+                    + sin(progress * 2 * .pi + Double(index)) * 1.3
+                let y = size.height + radius - progress * (size.height * fraction + radius * 2)
+                let bubble = Path(ellipseIn: CGRect(x: x - radius, y: y - radius,
+                    width: radius * 2, height: radius * 2))
+                context.fill(bubble, with: .color(.white.opacity(0.48 * sin(progress * .pi))))
+            }
+        }
+        .clipShape(Circle())
+    }
+}
+
 private struct DashboardBatteryLiquid: Shape {
     var fraction: Double
+    var phase: Double
 
     func path(in rect: CGRect) -> Path {
         guard fraction > 0 else { return Path() }
         let level = rect.maxY - rect.height * fraction
-        let wave = min(rect.height * 0.06, rect.height * min(fraction, 1 - fraction))
+        let amplitude = min(rect.height * 0.055, rect.height * min(fraction, 1 - fraction))
         var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: level))
-        path.addCurve(to: CGPoint(x: rect.maxX, y: level),
-            control1: CGPoint(x: rect.width * 0.35, y: level + wave),
-            control2: CGPoint(x: rect.width * 0.65, y: level - wave))
+        for step in 0...32 {
+            let position = Double(step) / 32
+            let point = CGPoint(x: rect.minX + rect.width * position,
+                y: level + sin(position * 2 * .pi + phase) * amplitude)
+            if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
         path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
         path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
         path.closeSubpath()

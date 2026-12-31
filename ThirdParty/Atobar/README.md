@@ -10,6 +10,26 @@ integration are preserved in `Upstream/`; these reference copies are not compile
 frequencies only while CPU details is visible. Namespacing and localization are adapted for Macnitor. Metric
 sampling, visibility, navigation, and bounded history remain owned by Macnitor.
 
+Network details also adapt `ListeningPortsScanner`, `ProcessIdentity`, the PID listing
+from `ProcessSampler`, and the path resolution from `ProcessAppResolver`. The scanner
+reads the current user's TCP listeners through libproc and merges dual-stack sockets.
+`NetworkDetailInspectorView` adapts the read-only port row and Network section from
+`ListeningPortsCard` and `ModulePopovers`. Pinned-port ordering is taken from `PortProject`; local Stop uses `ProcessActions`
+and `ListeningPortPolicy`, with PID/start-time validation and user confirmation.
+Stop is in the port row’s context menu. Docker/project management and force-kill
+controls are not included. Connection status uses a visibility-scoped NWPathMonitor
+and reports route availability without an internet probe. Local address and Wi-Fi readings remain Macnitor-owned;
+public-IP services and internet probes are not imported.
+
+Battery details adapt `PowerFlowCard`, `PowerFlow`, `AccessoryBattery`, the HID reader
+from `BatterySampler`, and the device rows in `ModulePopovers`. Macnitor's registry
+current supplies the signed battery flow; unmeasured adapter/system rails stay absent.
+The power history is labeled **Battery power**, since it measures the battery rather
+than system consumption. Accessory reads run once per minute only while Battery
+details is visible. Malformed capacity values are rejected before integer conversion.
+`PairStats` and `SeriesPanel` retain the upstream presentation with Macnitor's bounded
+history. No persistent history or additional SMC demand is introduced.
+
 The upstream license is preserved in `LICENSE` and bundled with the app under
 `Resources/Licenses/Atobar-GPL-3.0.txt`. Distribution of the combined application
 must comply with GPL-3.0, including corresponding source. The repository's MIT

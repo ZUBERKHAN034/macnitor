@@ -93,44 +93,18 @@ struct DetailPopoverView: View {
         case .network:
             AtobarDetail.PopoverCard(title: String(localized: "detail.activity", defaultValue: "Activity")) {
                 ratePanel(String(localized: "net.down", defaultValue: "Download"), key: "down", color: detailTint)
-                Divider()
                 ratePanel(String(localized: "net.up", defaultValue: "Upload"), key: "up", color: .orange)
+                historyPicker
             }
-            AtobarDetail.PopoverCard(title: String(localized: "detail.connection", defaultValue: "Connection")) {
-                if let name = model.duoBarNetworkName, !name.isEmpty {
-                    fact(String(localized: "Wi-Fi"), name)
-                }
-                ForEach(Array(rows.dropFirst(2)), id: \.0) { fact($0.0, $0.1) }
+            NetworkDetailInspectorView(model: model)
+            AtobarDetail.PopoverCard(title: String(localized: "detail.sessionTraffic", defaultValue: "Session traffic")) {
+                AtobarDetail.StatGrid(items: [
+                    .init(label: String(localized: "net.totalDown", defaultValue: "Total downloaded"), value: reading("downTotal", format: MetricFormat.bytes), dot: detailTint),
+                    .init(label: String(localized: "net.totalUp", defaultValue: "Total uploaded"), value: reading("upTotal", format: MetricFormat.bytes), dot: .orange)
+                ])
             }
         case .battery:
-            AtobarDetail.PopoverCard {
-                HStack(spacing: 12) {
-                    batteryGauge
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(batteryStatus.estimateLabel ?? batteryStatus.localizedName)
-                            .font(.system(size: 10)).foregroundStyle(.secondary)
-                        Text(batteryStatus.estimate(in: sample?.detail ?? [:]).map {
-                            DashboardFormat.duration(minutes: $0)
-                        } ?? (batteryStatus.estimateLabel == nil ? primaryValueString : String(localized: "battery.calculating", defaultValue: "Calculating…")))
-                            .font(.system(size: 18, weight: .semibold).monospacedDigit())
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                    }
-                    Spacer(minLength: 0)
-                    VStack(alignment: .trailing, spacing: 3) {
-                        Text(String(localized: "battery.powerSource", defaultValue: "Power Source"))
-                            .font(.system(size: 10)).foregroundStyle(.secondary)
-                        Text(batteryStatus == .onBattery ? MetricID.battery.localizedName : String(localized: "battery.powerAdapter", defaultValue: "Power Adapter"))
-                            .font(.system(size: 12, weight: .semibold)).multilineTextAlignment(.trailing)
-                    }
-                }
-                if let watts = sample?.detail["powerWatts"] {
-                    fact(String(localized: "battery.power", defaultValue: "Power"), String(format: "%.1f W", watts))
-                }
-            }
-            AtobarDetail.PopoverCard(title: MetricID.battery.localizedName) { historyChart(.battery) }
-            AtobarDetail.PopoverCard(title: String(localized: "battery.health", defaultValue: "Health")) {
-                MetricDetailFacts(rows: rows.filter { $0.0 != String(localized: "battery.status", defaultValue: "Status") && $0.0 != batteryStatus.estimateLabel }, columns: 3)
-            }
+            batteryContent
         case .fans, .sensors:
             AtobarDetail.PopoverCard(title: String(localized: "detail.activity", defaultValue: "Activity")) {
                 MetricDetailChart(samples: recentSamples(moduleID), color: detailTint,
@@ -339,6 +313,71 @@ struct DetailPopoverView: View {
         }
     }
 
+    private var batteryContent: some View {
+        Group {
+            AtobarDetail.PopoverCard {
+                HStack(spacing: 12) {
+                    batteryGauge
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(batteryStatus.localizedName).font(.system(size: 13, weight: .semibold))
+                        Text(batteryStatus == .onBattery ? MetricID.battery.localizedName : String(localized: "battery.powerAdapter", defaultValue: "Power Adapter"))
+                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 4)
+                    if let label = batteryStatus.estimateLabel {
+                        VStack(alignment: .trailing, spacing: 4) {
+                            Text(label).font(.system(size: 10)).foregroundStyle(.secondary)
+                            Text(batteryStatus.estimate(in: sample?.detail ?? [:]).map { DashboardFormat.duration(minutes: $0) }
+                                ?? String(localized: "battery.calculating", defaultValue: "Calculating…"))
+                                .font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                        }
+                    }
+                }
+            }
+            AtobarPowerFlowCard(flow: .fromBatteryReadings(sample?.detail ?? [:]))
+            AtobarDetail.PopoverCard(title: MetricID.battery.localizedName, trailing: trendSummary(recentSamples(.battery))) {
+                historyChart(.battery)
+            }
+            AtobarDetail.PopoverCard(title: String(localized: "battery.health", defaultValue: "Health"),
+                trailing: batteryHealthLabel, trailingColor: (sample?.detail["serviceRecommended"] ?? 0) > 0 ? .orange : .green) {
+                AtobarDetail.StatGrid(items: [
+                    .init(label: String(localized: "detail.capacity", defaultValue: "Capacity"), value: reading("healthPercent") { String(format: "%.0f%%", $0) }),
+                    .init(label: String(localized: "battery.cycles", defaultValue: "Charge cycles"), value: reading("cycleCount") { String(format: "%.0f", $0) }),
+                    .init(label: String(localized: "battery.temp", defaultValue: "Temperature"), value: reading("temperature") { String(format: "%.1f°C", $0) })
+                ])
+            }
+            AtobarDetail.PopoverCard(title: String(localized: "detail.batteryPower", defaultValue: "Battery power")) {
+                AtobarDetail.PairStats(items: [
+                    .init(label: String(localized: "detail.now", defaultValue: "Now"), value: reading("powerWatts", format: watts)),
+                    .init(label: String(localized: "detail.average", defaultValue: "Average"), value: batteryPowerAverage.map(watts) ?? "–"),
+                    .init(label: String(localized: "detail.peak", defaultValue: "Peak"), value: batteryPowerValues.max().map(watts) ?? "–")
+                ])
+                MetricDetailChart(samples: recentSamples(.battery), key: "powerWatts", color: .yellow, floor: 1,
+                    format: watts, height: 60)
+                historyPicker
+                Divider()
+                fact(String(localized: "detail.voltage", defaultValue: "Voltage"), reading("voltage") { String(format: "%.2f V", $0) })
+                fact(String(localized: "detail.current", defaultValue: "Current"), reading("amperage") { String(format: "%.0f mA", $0) })
+            }
+            AtobarAccessoryBatteryView()
+        }
+    }
+
+    private func watts(_ value: Double) -> String { String(format: "%.1f W", value) }
+    private var batteryPowerValues: [Double] {
+        recentSamples(.battery).compactMap { $0.detail["powerWatts"] }.filter { $0.isFinite && $0 >= 0 }
+    }
+    private var batteryPowerAverage: Double? {
+        let values = batteryPowerValues
+        return values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
+    }
+    private var batteryHealthLabel: String? {
+        guard let service = sample?.detail["serviceRecommended"] else { return nil }
+        return service > 0
+            ? String(localized: "battery.service.recommended", defaultValue: "Service recommended")
+            : String(localized: "battery.service.normal", defaultValue: "Normal")
+    }
+
     private var batteryStatus: BatteryPowerStatus {
         BatteryPowerStatus.resolve(sample?.detail ?? [:], isOnBattery: model.isOnBattery)
     }
@@ -396,22 +435,14 @@ struct DetailPopoverView: View {
     }
 
     private func ratePanel(_ title: String, key: String, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Circle().fill(color).frame(width: 6, height: 6).accessibilityHidden(true)
-                Text(title).font(.system(size: 11)).foregroundStyle(.secondary)
-                Spacer()
-                if let peak = recentSamples(moduleID).compactMap({ $0.detail[key] }).filter(\.isFinite).max() {
-                    Text(String(localized: "detail.peakRate", defaultValue: "peak \(MetricFormat.bytesPerSecond(peak))"))
-                        .font(.system(size: 9)).foregroundStyle(.tertiary)
-                }
-                Text(MetricDetailReadings.value(sample, key: key, format: MetricFormat.bytesPerSecond))
-                    .font(.system(size: 14, weight: .semibold).monospacedDigit())
-            }
+        AtobarDetail.SeriesPanel(label: title,
+            current: MetricDetailReadings.value(sample, key: key, format: MetricFormat.bytesPerSecond),
+            values: recentSamples(moduleID).map { $0.detail[key] }, color: color,
+            chart: {
             MetricDetailChart(samples: recentSamples(moduleID), key: key,
                               color: color, floor: SparklineScale.networkFloor,
                               format: MetricFormat.bytesPerSecond, height: 40, showsAxis: false)
-        }
+        }, format: MetricFormat.bytesPerSecond)
     }
 
     private func fact(_ title: String, _ value: String) -> some View {

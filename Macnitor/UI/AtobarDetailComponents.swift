@@ -485,3 +485,64 @@ enum AtobarDetail {
         }
     }
 }
+
+// Upstream PairStats and SeriesPanel, with Macnitor owning bounded chart history.
+extension AtobarDetail {
+    struct PairStats: View {
+        let items: [StatItem]
+
+        var body: some View {
+            HStack(spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                    if index > 0 {
+                        Rectangle()
+                            .fill(Color.primary.opacity(0.12))
+                            .frame(width: 0.5, height: 30)
+                            .padding(.horizontal, 12)
+                    }
+                    VStack(alignment: .leading, spacing: 1) {
+                        ValueWithUnit(value: item.value, color: item.valueColor, size: 18)
+                        HStack(spacing: 4) {
+                            if let dot = item.dot {
+                                Circle().fill(dot).frame(width: 6, height: 6)
+                            }
+                            Text(item.label)
+                                .font(.system(size: 10))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    struct SeriesPanel<Chart: View>: View {
+        let label: String
+        let current: String
+        let values: [Double?]
+        let color: Color
+        @ViewBuilder var chart: Chart
+        let format: (Double) -> String
+
+        var body: some View {
+            let peak = values.compactMap { $0 }.filter(\.isFinite).max()
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Circle().fill(color).frame(width: 6, height: 6)
+                    Text(label)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    Text(String(localized: "detail.peakRate", defaultValue: "peak \(peak.map(format) ?? "–")"))
+                        .font(.system(size: 9).monospacedDigit())
+                        .foregroundStyle(.tertiary)
+                    ValueWithUnit(value: current, size: 15)
+                        .frame(minWidth: 70, alignment: .trailing)
+                }
+                chart
+            }
+        }
+    }
+
+}
