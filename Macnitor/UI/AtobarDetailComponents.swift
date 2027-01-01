@@ -14,6 +14,23 @@ enum AtobarDetail {
         static let sectionSpacing: CGFloat = 10
     }
 
+    /// Atobar's low-contrast card layer over the native NSPopover material.
+    struct CardSurface: View {
+        var cornerRadius: CGFloat = PopoverMetrics.cardRadius
+        var fillOpacity: Double = 0.05
+        @Environment(\.colorSchemeContrast) private var contrast
+        @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            shape
+                .fill(reduceTransparency ? Color(nsColor: .controlBackgroundColor) : Color.primary.opacity(fillOpacity))
+                .overlay {
+                    shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.25 : 0.06), lineWidth: 0.5)
+                }
+        }
+    }
+
     struct PopoverCard<Content: View>: View {
         var title: String?
         var trailing: String?
@@ -56,14 +73,7 @@ enum AtobarDetail {
             }
             .padding(PopoverMetrics.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: PopoverMetrics.cardRadius, style: .continuous)
-                    .fill(Color.primary.opacity(0.05))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: PopoverMetrics.cardRadius, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
-            )
+            .background(CardSurface())
         }
     }
 

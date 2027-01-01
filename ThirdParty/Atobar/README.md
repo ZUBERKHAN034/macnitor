@@ -28,7 +28,13 @@ The power history is labeled **Battery power**, since it measures the battery ra
 than system consumption. Accessory reads run once per minute only while Battery
 details is visible. Malformed capacity values are rejected before integer conversion.
 `PairStats` and `SeriesPanel` retain the upstream presentation with Macnitor's bounded
-history. No persistent history or additional SMC demand is introduced.
+history. Dashboard glass cards use the same 5% fill and 6% border as Atobar's
+`PopoverCard`, over the native NSPopover background and arrow; accessibility
+contrast and reduced-transparency settings remain supported. `MetricDetailChart` adapts Atobar’s Swift Charts marks, monotone interpolation,
+three dashed grid lines, trailing axes and hover readout to timestamped Macnitor
+samples. All dashboard detail panels share these charts, headers, spacing and
+card surfaces. Device retains its name and embeds sensors. No persistent history
+or additional SMC demand is introduced.
 
 The upstream license is preserved in `LICENSE` and bundled with the app under
 `Resources/Licenses/Atobar-GPL-3.0.txt`. Distribution of the combined application

@@ -77,6 +77,7 @@ struct DeviceSensorDetailsView: View {
                 }
             }
         }
+        .environment(\.detailHistorySeconds, historySeconds)
     }
 
     private var history: [MetricSample] {

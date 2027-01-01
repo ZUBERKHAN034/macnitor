@@ -36,10 +36,10 @@ struct DetailPopoverView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            header
+        VStack(alignment: .leading, spacing: AtobarDetail.PopoverMetrics.sectionSpacing) {
             ScrollView(.vertical) {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: AtobarDetail.PopoverMetrics.sectionSpacing) {
+                    header
                     if sample == nil {
                         MetricEmptyState(state: state, actionTitle: recoveryActionTitle, action: recoveryAction)
                     } else {
@@ -52,7 +52,7 @@ struct DetailPopoverView: View {
                 .padding(.bottom, 2)
             }
             .scrollIndicators(.hidden)
-            .frame(maxHeight: 560)
+            .frame(maxHeight: 580)
             .fixedSize(horizontal: false, vertical: true)
             if !contextualActions.isEmpty {
                 contextualActionButtons
@@ -62,10 +62,11 @@ struct DetailPopoverView: View {
                 footer
             }
         }
-        .padding(12)
+        .padding(AtobarDetail.PopoverMetrics.cardPadding)
+        .environment(\.detailHistorySeconds, historySeconds)
         .frame(width: width)
         .background {
-            if let dashboardAppearance {
+            if let dashboardAppearance, dashboardAppearance == .regular {
                 DashboardCardBackground(fillOpacity: dashboardBackgroundOpacity, appearance: dashboardAppearance)
             }
         }

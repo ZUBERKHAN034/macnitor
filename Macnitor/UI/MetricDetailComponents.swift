@@ -1,4 +1,5 @@
 import SwiftUI
+import Charts
 import MetricsKit
 
 /// Detail sections use a quiet inset surface so charts and facts remain readable
@@ -9,26 +10,8 @@ struct MetricDetailSection<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let title {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(title.uppercased()).font(.system(size: 10, weight: .semibold))
-                        .tracking(0.5).foregroundStyle(.secondary)
-                    Spacer(minLength: 8)
-                    if let value {
-                        Text(value).font(.system(size: 10, weight: .medium).monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-            content
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
-        .overlay {
-            RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.06), lineWidth: 0.5)
-        }
+        AtobarDetail.PopoverCard(title: title, trailing: value) { content }
+
     }
 }
 
@@ -70,12 +53,37 @@ struct MetricDetailHistoryPicker: View {
             Text(String(localized: "detail.recentHistory", defaultValue: "Recent history"))
                 .font(.system(size: 9)).foregroundStyle(.tertiary)
             Spacer()
-            Picker(String(localized: "detail.historyRange", defaultValue: "History range"), selection: $seconds) {
-                Text("1m").tag(60.0)
-                Text("5m").tag(300.0)
+            HStack(spacing: 0) {
+                ForEach([60.0, 300.0], id: \.self) { range in
+                    Button { seconds = range } label: {
+                        Text(range == 60 ? "1m" : "5m")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(seconds == range ? Color.white : .secondary)
+                            .frame(width: 34, height: 16)
+                            .background {
+                                if seconds == range {
+                                    RoundedRectangle(cornerRadius: 4).fill(.orange)
+                                }
+                            }
+                    }.buttonStyle(.plain)
+                        .accessibilityAddTraits(seconds == range ? .isSelected : [])
+                }
             }
-            .labelsHidden().pickerStyle(.segmented).controlSize(.mini).fixedSize().tint(.orange)
+            .background(Color.primary.opacity(0.10), in: RoundedRectangle(cornerRadius: 4))
+            .accessibilityLabel(String(localized: "detail.historyRange", defaultValue: "History range"))
         }
+    }
+}
+
+// HistoryChart presentation adapted from Atobar's PopoverComponents.swift (GPL-3.0-only).
+// Macnitor supplies timestamped, bounded samples; missing readings split the series.
+private struct DetailHistorySecondsKey: EnvironmentKey {
+    static let defaultValue: Double = 60
+}
+extension EnvironmentValues {
+    var detailHistorySeconds: Double {
+        get { self[DetailHistorySecondsKey.self] }
+        set { self[DetailHistorySecondsKey.self] = newValue }
     }
 }
 
@@ -85,93 +93,113 @@ struct MetricDetailChart: View {
     var color: Color = .accentColor
     var floor: Double = 1
     var format: (Double) -> String = { MetricFormat.percent($0, decimals: 0) }
-
-    var height: CGFloat = 80
+    var height: CGFloat = 76
     var showsAxis = true
     var showsTimestamps = false
+    @Environment(\.detailHistorySeconds) private var historySeconds
+    @State private var hoverDate: Date?
 
-    private var readings: [(Date, Double?)] {
-        samples.map { sample in
+    private struct Point: Identifiable {
+        let id: Int
+        let date: Date
+        let value: Double
+        let segment: Int
+        let isolated: Bool
+    }
+    private var points: [Point] {
+        let values = samples.map { sample -> Double? in
             let value = key.map { sample.detail[$0] } ?? sample.value
-            return (sample.timestamp, value.flatMap { $0.isFinite ? $0 : nil })
+            return value.flatMap { $0.isFinite ? $0 : nil }
+        }
+        var segment = 0
+        return samples.indices.compactMap { index in
+            guard let value = values[index] else { segment += 1; return nil }
+            let before = index > 0 ? values[index - 1] : nil
+            let after = index + 1 < values.count ? values[index + 1] : nil
+            return Point(id: index, date: samples[index].timestamp, value: max(0, value),
+                segment: segment, isolated: before == nil && after == nil)
         }
     }
 
     var body: some View {
-        let points = readings
-        let values = points.compactMap(\.1)
-        let maximum = max(values.max() ?? 0, floor, 0.0001)
-        VStack(spacing: 5) {
-            HStack(alignment: .top, spacing: 6) {
-                Canvas { context, size in
-                    for fraction in [0.0, 0.5, 1.0] {
-                        var grid = Path()
-                        grid.move(to: CGPoint(x: 0, y: size.height * fraction))
-                        grid.addLine(to: CGPoint(x: size.width, y: size.height * fraction))
-                        context.stroke(grid, with: .color(.secondary.opacity(0.15)),
-                                       style: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
-                    }
-                    guard let first = points.first?.0, let last = points.last?.0,
-                          last > first else { return }
-                    var path = Path()
-                    var hasPrevious = false
-                    var segment: [CGPoint] = []
-                    func fillSegment() {
-                        guard let first = segment.first, let last = segment.last, segment.count > 1 else { return }
-                        var area = Path()
-                        area.move(to: CGPoint(x: first.x, y: size.height))
-                        for point in segment { area.addLine(to: point) }
-                        area.addLine(to: CGPoint(x: last.x, y: size.height))
-                        area.closeSubpath()
-                        context.fill(area, with: .linearGradient(Gradient(colors: [color.opacity(0.24), color.opacity(0.015)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
-                    }
-                    for (date, value) in points {
-                        guard let value else { fillSegment(); segment.removeAll(keepingCapacity: true); hasPrevious = false; continue }
-                        let point = CGPoint(
-                            x: date.timeIntervalSince(first) / last.timeIntervalSince(first) * size.width,
-                            y: size.height * (1 - min(max(value / maximum, 0), 1))
-                        )
-                        if hasPrevious { path.addLine(to: point) } else { path.move(to: point) }
-                        segment.append(point)
-                        hasPrevious = true
-                    }
-                    fillSegment()
-                    context.stroke(path, with: .color(color),
-                                   style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
-                }
-                .frame(height: height)
-                .overlay {
-                    if values.count < 2 {
-                        Text(String(localized: "state.collecting", defaultValue: "Collecting"))
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                if showsAxis {
-                VStack {
-                    Text(format(maximum))
-                    Spacer()
-                    Text(format(maximum / 2))
-                    Spacer()
-                    Text(format(0))
-                }
-                .font(.system(size: 9).monospacedDigit()).foregroundStyle(.tertiary)
-                .frame(height: height)
+        let points = points
+        let peak = points.map(\.value).max() ?? 0
+        let maximum = max(peak > floor ? peak * 1.15 : floor, 0.0001)
+        let end = samples.last?.timestamp ?? Date()
+        let start = end.addingTimeInterval(-max(historySeconds, 1))
+        let hovered = hoverDate.flatMap { date in
+            points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
+        }
+        Chart {
+            ForEach(points) { point in
+                AreaMark(x: .value("Time", point.date), yStart: .value("Base", 0),
+                    yEnd: .value("Value", point.value), series: .value("Series", point.segment))
+                    .foregroundStyle(LinearGradient(colors: [color.opacity(0.4), color.opacity(0.03)],
+                        startPoint: .top, endPoint: .bottom))
+                    .interpolationMethod(.monotone)
+                LineMark(x: .value("Time", point.date), y: .value("Value", point.value),
+                    series: .value("Series", point.segment))
+                    .foregroundStyle(color)
+                    .lineStyle(StrokeStyle(lineWidth: 1.4, lineJoin: .round))
+                    .interpolationMethod(.monotone)
+                if point.isolated {
+                    PointMark(x: .value("Time", point.date), y: .value("Value", point.value))
+                        .symbolSize(10).foregroundStyle(color)
                 }
             }
-            if showsTimestamps {
-            HStack {
-                if let first = points.first?.0, let last = points.last?.0, last > first {
-                    Text(first, style: .time)
-                    Spacer()
-                    Text(last, style: .time)
-                }
-            }
-            .font(.system(size: 9).monospacedDigit()).foregroundStyle(.tertiary)
+            if let hovered {
+                RuleMark(x: .value("Hover", hovered.date))
+                    .foregroundStyle(Color.primary.opacity(0.35))
+                    .lineStyle(StrokeStyle(lineWidth: 0.75))
             }
         }
+        .chartYScale(domain: 0...maximum)
+        .chartXScale(domain: start...end)
+        .chartXAxis(.hidden)
+        .chartLegend(.hidden)
+        .chartYAxis {
+            AxisMarks(position: .trailing, values: [0, maximum / 2, maximum]) { value in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [2, 3]))
+                    .foregroundStyle(Color.primary.opacity(0.15))
+                if showsAxis {
+                    AxisValueLabel {
+                        if let amount = value.as(Double.self) {
+                            Text(format(amount)).font(.system(size: 8).monospacedDigit()).foregroundStyle(.tertiary)
+                        }
+                    }
+                }
+            }
+        }
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                Rectangle().fill(.clear).contentShape(Rectangle())
+                    .onContinuousHover { phase in
+                        switch phase {
+                        case .active(let location):
+                            guard let plot = proxy.plotFrame else { return }
+                            hoverDate = proxy.value(atX: location.x - geometry[plot].origin.x)
+                        case .ended: hoverDate = nil
+                        }
+                    }
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            if let hovered {
+                Text(format(hovered.value)).font(.system(size: 10, weight: .medium).monospacedDigit())
+                    .padding(4).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
+            }
+        }
+        .overlay {
+            if points.isEmpty {
+                Text(String(localized: "state.collecting", defaultValue: "Collecting"))
+                    .font(.system(size: 9)).foregroundStyle(.tertiary)
+            }
+        }
+        .frame(height: height)
+        .onDisappear { hoverDate = nil }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "chart.recentTrend", defaultValue: "Recent trend"))
-        .accessibilityValue(values.last.map(format) ?? "–")
+        .accessibilityValue(points.last.map { format($0.value) } ?? "–")
     }
 }
 

@@ -64,39 +64,19 @@ struct DashboardPopoverView: View {
             }
         }
         .frame(width: selectedModule != nil || showsDeviceDetail ? 340 : Self.width)
+        // Atobar lets NSPopover own the glass backdrop and arrow. Extra glass layers
+        // here make the cards opaque and create a seam beneath the native arrow.
         .background {
-            DashboardCardBackground(
-                fillOpacity: model.dashboardBackgroundOpacity,
-                appearance: model.dashboardAppearance,
-                cornerRadius: ExperienceRadius.panel,
-                showsBorder: false
-            )
-        }
-        // Blur sharp window edges showing through the transparent Dashboard surface,
-        // matching the clean backdrop around DuoBar's popover tip.
-        .background {
-            if !isSettingsPreview {
-                RoundedRectangle(cornerRadius: ExperienceRadius.panel, style: .continuous)
-                    .fill(.regularMaterial)
-            }
-        }
-        // The grid and a detail are two depths of one place, so they slide the way a
-        // push and a pop do rather than being swapped out from under the pointer. The
-        // popover's own height follows: AppKit animates a content-size change while
-        // `animates` is on, which it is unless the system asks for less motion.
-        .clipped()
-        .overlay(alignment: .top) {
-            if !isSettingsPreview {
-                DashboardPopoverTip(
+            if model.dashboardAppearance == .regular || isSettingsPreview {
+                DashboardCardBackground(
                     fillOpacity: model.dashboardBackgroundOpacity,
-                    appearance: model.dashboardAppearance
+                    appearance: .regular,
+                    cornerRadius: ExperienceRadius.panel,
+                    showsBorder: false
                 )
-                    .frame(width: 26, height: 14)
-                    .offset(y: -14)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
             }
         }
+        .clipped()
         .onAppear {
             systemInfo = DashboardSystemInfo.read()
         }
@@ -839,7 +819,7 @@ private struct DashboardCapacityContent: View {
         let total = validValue("total")
         let used = validValue("used")
         let usedFraction = fraction(used, total: total)
-        let totalText = total.map(MetricFormat.storageBytes) ?? DashboardFormat.missingValue
+        let freeText = validValue("free").map(MetricFormat.storageBytes) ?? DashboardFormat.missingValue
 
         VStack(spacing: 0) {
             Spacer(minLength: 0)
@@ -858,8 +838,8 @@ private struct DashboardCapacityContent: View {
                         marker: accent
                     )
                     DashboardStorageSummary(
-                        title: String(localized: "disk.total", defaultValue: "Total"),
-                        amount: totalText,
+                        title: String(localized: "disk.free", defaultValue: "Free"),
+                        amount: freeText,
                         marker: Color.primary.opacity(0.36)
                     )
                 }
@@ -1834,68 +1814,6 @@ struct DashboardCardBackground: View {
     }
 }
 
-/// Continues the Dashboard surface into the native popover arrow, hiding the exposed
-/// top-edge seam while preserving the translucent material.
-private struct DashboardPopoverTip: View {
-    let fillOpacity: Double
-    let appearance: DashboardAppearance
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    @ViewBuilder
-    var body: some View {
-        let shape = DashboardPopoverTipShape()
-        switch appearance {
-        case .regular:
-            shape
-                .fill(.regularMaterial)
-                .overlay { shape.fill(Color.primary.opacity(fillOpacity)) }
-        case .liquidGlass:
-            if reduceTransparency {
-                shape
-                    .fill(Color(nsColor: .controlBackgroundColor))
-                    .overlay { shape.fill(Color.black.opacity(fillOpacity)) }
-            } else {
-                glassTip(shape: shape)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func glassTip(shape: DashboardPopoverTipShape) -> some View {
-        #if compiler(>=6.2)
-        if #available(macOS 26.0, *) {
-            shape
-                .fill(.clear)
-                .glassEffect(.clear, in: shape)
-                .overlay { shape.fill(Color.black.opacity(fillOpacity)) }
-        } else {
-            shape
-                .fill(.clear)
-                .overlay { shape.fill(Color.black.opacity(fillOpacity)) }
-        }
-        #else
-        shape
-            .fill(.clear)
-            .overlay { shape.fill(Color.black.opacity(fillOpacity)) }
-        #endif
-    }
-}
-
-private struct DashboardPopoverTipShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.midX - 2, y: rect.minY + 3))
-        path.addQuadCurve(
-            to: CGPoint(x: rect.midX + 2, y: rect.minY + 3),
-            control: CGPoint(x: rect.midX, y: rect.minY)
-        )
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-        path.closeSubpath()
-        return path
-    }
-}
-
 /// A card as a button: brighter under the pointer and while pressed.
 private struct DashboardCardButtonStyle: ButtonStyle {
     let appearance: DashboardAppearance
@@ -1920,7 +1838,12 @@ private struct DashboardCardButton: View {
     var body: some View {
         configuration.label
             .background {
-                DashboardCardBackground(fillOpacity: fillOpacity, appearance: appearance)
+                if appearance == .liquidGlass {
+                    AtobarDetail.CardSurface(cornerRadius: ExperienceRadius.panel,
+                        fillOpacity: configuration.isPressed ? 0.10 : isHovered ? 0.08 : 0.05)
+                } else {
+                    DashboardCardBackground(fillOpacity: fillOpacity, appearance: appearance)
+                }
             }
             .contentShape(
                 RoundedRectangle(cornerRadius: ExperienceRadius.panel, style: .continuous)

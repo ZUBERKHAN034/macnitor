@@ -44,20 +44,18 @@ struct DeviceDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
-                    Image(systemName: isLaptop ? "laptopcomputer" : "desktopcomputer")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(accent)
-                        .frame(width: 30, height: 30)
-                        .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
-                        .accessibilityHidden(true)
-                    Text(DeviceCardName.localized).font(.system(size: 13, weight: .semibold))
-                }
+            VStack(alignment: .leading, spacing: AtobarDetail.PopoverMetrics.sectionSpacing) {
+                AtobarDetail.MetricHeader(
+                    symbol: isLaptop ? "laptopcomputer" : "desktopcomputer",
+                    title: DeviceCardName.localized,
+                    subtitle: information?.chip ?? "–",
+                    value: information.map { MetricFormat.bytes($0.memory) } ?? "–",
+                    tint: accent
+                )
                 if model.supportsSensorDetails {
                     DeviceSensorDetailsView(model: model)
                 }
-                MetricDetailSection(title: String(localized: "device.hardware", defaultValue: "Hardware")) {
+                AtobarDetail.PopoverCard(title: String(localized: "device.hardware", defaultValue: "Hardware")) {
                     row(String(localized: "device.model", defaultValue: "Model"), information?.model ?? "–")
                     row(String(localized: "device.chip", defaultValue: "Chip"), information?.chip ?? "–")
                     Divider()
@@ -66,7 +64,7 @@ struct DeviceDetailView: View {
                         (MetricID.memory.localizedName, information.map { MetricFormat.bytes($0.memory) } ?? "–")
                     ])
                 }
-                MetricDetailSection(title: String(localized: "device.system", defaultValue: "System")) {
+                AtobarDetail.PopoverCard(title: String(localized: "device.system", defaultValue: "System")) {
                     row("macOS", information?.version ?? "–")
                     TimelineView(.periodic(from: .now, by: 60)) { _ in
                         row(String(localized: "cpu.uptime", defaultValue: "Uptime"),
@@ -85,7 +83,7 @@ struct DeviceDetailView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.hidden)
-        .frame(maxHeight: 560)
+        .frame(maxHeight: 580)
         .fixedSize(horizontal: false, vertical: true)
         .onAppear { model.setDeviceDetailVisible(true, source: visibilitySource) }
         .onDisappear { model.setDeviceDetailVisible(false, source: visibilitySource) }
@@ -100,7 +98,7 @@ struct DeviceDetailView: View {
             Spacer(minLength: 12)
             Text(value).monospacedDigit().multilineTextAlignment(.trailing).textSelection(.enabled)
         }
-        .font(.system(size: 12))
+        .font(.system(size: 11))
         .accessibilityElement(children: .combine)
     }
 }
