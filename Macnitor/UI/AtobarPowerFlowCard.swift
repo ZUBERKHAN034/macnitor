@@ -2,7 +2,7 @@
 // Upstream revision: df6e2127a24eabc451a771548c1291d9a08e2566
 // SPDX-License-Identifier: GPL-3.0-only
 // Full upstream sources and license are in ThirdParty/Atobar.
-// Changes: namespacing, localized rows, registry-current adapter; no extra SMC sampling.
+// Changes: namespacing, localized rows, signed registry current and visibility-scoped SMC power.
 import Foundation
 
 /// The readings behind the Power Flow card: what the adapter delivers, what the Mac uses, which way the battery
@@ -43,11 +43,21 @@ public struct AtobarPowerFlow: Equatable, Sendable {
         self.rails = rails
     }
 
-    /// Uses Macnitor's signed registry current; SMC demand remains owned by Device details.
+    /// Uses Macnitor's signed registry current; Power keys are collected only while Battery details is visible.
     static func fromBatteryReadings(_ detail: [String: Double]) -> AtobarPowerFlow {
-        guard let voltage = detail["voltage"], let current = detail["amperage"],
-              voltage.isFinite, voltage > 0, current.isFinite else { return AtobarPowerFlow() }
-        return AtobarPowerFlow(batteryWatts: voltage * current / 1000)
+        func power(_ key: String) -> Double? {
+            guard let value = detail[key], value.isFinite, value >= 0 else { return nil }
+            return value
+        }
+        var signedBattery: Double?
+        if let voltage = detail["voltage"], let current = detail["amperage"],
+           voltage.isFinite, voltage > 0, current.isFinite {
+            let watts = voltage * current / 1000
+            if watts.isFinite { signedBattery = watts }
+        }
+        return AtobarPowerFlow(adapterWatts: power("adapterPowerWatts"), systemWatts: power("systemPowerWatts"),
+            batteryWatts: signedBattery,
+            rails: power("cpuPowerWatts").map { [Rail(kind: .cpu, watts: $0)] } ?? [])
     }
 }
 import Foundation

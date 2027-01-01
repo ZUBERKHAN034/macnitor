@@ -6,6 +6,16 @@ import MetricsKit
 /// Menu bar strings are numeric/symbolic (not natural language) so they are not
 /// localized; user-facing prose lives in the popover/settings via String Catalog.
 enum MenuBarText {
+    // Atobar UnitFormatter.formatCompactScaled, adapted for optional byte readings.
+    static func compactNetworkRate(_ value: Double?) -> String {
+        guard let value, value.isFinite, value >= 0 else { return "–" }
+        let units = ["B", "KB", "MB", "GB"]
+        var amount = value
+        var index = 0
+        while amount >= 1000 && index < units.count - 1 { amount /= 1000; index += 1 }
+        return String(format: index == 0 || amount >= 10 ? "%.0f%@" : "%.1f%@", amount, units[index])
+    }
+
     static func showsSparkline(_ id: MetricID) -> Bool {
         switch id {
         case .cpu, .memory, .gpu: return true
@@ -26,9 +36,9 @@ enum MenuBarText {
         case .network:
             // Stacked two lines (down over up) so the item stays narrow. The renderer
             // splits on the newline and draws each line right-aligned in a small font.
-            let down = sample.detail["down"] ?? 0
-            let up = sample.detail["up"] ?? 0
-            return "↓\(DashboardFormat.rate(down))\n↑\(DashboardFormat.rate(up))"
+            let down = sample.detail["down"]
+            let up = sample.detail["up"]
+            return "↓\(compactNetworkRate(down))\n↑\(compactNetworkRate(up))"
         case .disk:
             return MetricFormat.percent(sample.value, decimals: 0)
         case .sensors:

@@ -34,6 +34,16 @@ final class AppModel {
         }
     }
 
+    private var batteryPowerDetailSources: Set<UUID> = []
+    func setBatteryPowerDetailVisible(_ visible: Bool, source: UUID) {
+        let wasVisible = !batteryPowerDetailSources.isEmpty
+        if visible { batteryPowerDetailSources.insert(source) } else { batteryPowerDetailSources.remove(source) }
+        let isVisible = !batteryPowerDetailSources.isEmpty
+        guard wasVisible != isVisible else { return }
+        engine.setBatteryPowerReadings(isVisible)
+        if isVisible { engine.requestRefresh(for: [.battery], includingHeavy: true) }
+    }
+
     var supportsSensorDetails: Bool { availableMetricIDs.contains(.sensors) }
     private var deviceDetailSources: Set<UUID> = []
     var hasVisibleDeviceDetails: Bool { !deviceDetailSources.isEmpty }

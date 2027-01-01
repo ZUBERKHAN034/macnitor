@@ -226,7 +226,7 @@ struct DashboardPopoverView: View {
                     width: 340
                 )
             } else {
-                DeviceDetailView(model: model, accent: .indigo, isLaptop: model.availableModules.contains(.battery))
+                DeviceDetailView(model: model, accent: .orange, isLaptop: model.availableModules.contains(.battery))
                     .padding(12)
             }
             actionFooter
@@ -1213,22 +1213,21 @@ private struct DashboardNetworkContent: View {
 
     var body: some View {
         let currentNetworkInfo = latestNetworkInfo ?? systemInfo
-        let connected = currentNetworkInfo.localAddress != nil
         VStack(alignment: .leading, spacing: 0) {
             DashboardNetworkTrafficRow(
-                symbol: "arrow.down",
+                symbol: "arrowtriangle.down.fill",
                 label: String(localized: "net.down", defaultValue: "Download"),
-                rate: connected ? down : nil,
-                history: connected ? downloadHistory : [],
+                rate: down,
+                history: downloadHistory,
                 accent: accent
             )
             Spacer(minLength: ExperienceSpacing.xSmall)
             DashboardNetworkTrafficRow(
-                symbol: "arrow.up",
+                symbol: "arrowtriangle.up.fill",
                 label: String(localized: "net.up", defaultValue: "Upload"),
-                rate: connected ? up : nil,
-                history: connected ? uploadHistory : [],
-                accent: accent
+                rate: up,
+                history: uploadHistory,
+                accent: .orange
             )
             Spacer(minLength: ExperienceSpacing.xSmall)
             DashboardNetworkFooter(systemInfo: currentNetworkInfo)
@@ -1486,7 +1485,7 @@ private struct DashboardDeviceCard: View {
                 ? "laptopcomputer"
                 : "desktopcomputer",
             title: DeviceCardName.localized,
-            accent: .indigo
+            accent: .orange
         ) {
             VStack(alignment: .leading, spacing: ExperienceSpacing.tiny) {
                 DashboardValueText(text: Self.version)

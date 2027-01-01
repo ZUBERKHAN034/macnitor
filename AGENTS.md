@@ -338,6 +338,8 @@ pinned to an exact version in `Package.swift`, so nothing rests on the file.
   are sampled only while a Device detail surface is visible, with balanced visibility
   tokens. The Device overview card stays lightweight and does not request these reads.
 
+- Battery details may request the small `PSTR`, `PDTR`, and `PCPC` power-key set while visible, with balanced visibility tokens. This does not enable expanded temperature sampling.
+
 - **GPU belongs inside CPU details.** GPU remains an internal provider for detail readings,
   existing alerts, and CLI compatibility, but is not a separate Dashboard card or menu bar
   module. Old GPU-only placements migrate to CPU without replacing an existing CPU layout.

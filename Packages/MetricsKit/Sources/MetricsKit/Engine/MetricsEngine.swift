@@ -73,6 +73,15 @@ public final class MetricsEngine: @unchecked Sendable {
         }
     }
 
+    /// Small power-key reads are scoped to the Battery detail surface.
+    public func setBatteryPowerReadings(_ enabled: Bool) {
+        queue.async { [weak self] in
+            for provider in self?.providers ?? [] {
+                (provider as? BatteryProvider)?.powerReadingsEnabled = enabled
+            }
+        }
+    }
+
     public func start(onBattery: Bool = false) {
         queue.async { [weak self] in
             guard let self else { return }

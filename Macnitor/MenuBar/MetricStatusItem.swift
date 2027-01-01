@@ -357,6 +357,24 @@ final class MetricStatusItem: NSObject {
     /// Draws `text` right-aligned so its right edge sits at `slot`.
     private static func drawRightAligned(_ text: String, attrs: [NSAttributedString.Key: Any],
                                          slot: CGFloat, baselineY: CGFloat) {
+        if text.first == "↓" || text.first == "↑" {
+            let up = text.first == "↑"
+            let path = NSBezierPath()
+            let center = CGPoint(x: 3, y: baselineY + 5)
+            let direction: CGFloat = up ? 1 : -1
+            path.move(to: CGPoint(x: center.x - 2.75, y: center.y - direction * 2.25))
+            path.line(to: CGPoint(x: center.x + 2.75, y: center.y - direction * 2.25))
+            path.line(to: CGPoint(x: center.x, y: center.y + direction * 2.25))
+            path.close()
+            (up ? NSColor.systemOrange : NSColor.systemIndigo).setFill()
+            path.fill()
+            NSGraphicsContext.saveGraphicsState()
+            let transform = AffineTransform(translationByX: 8, byY: 0)
+            (transform as NSAffineTransform).concat()
+            drawRightAligned(String(text.dropFirst()), attrs: attrs, slot: max(1, slot - 8), baselineY: baselineY)
+            NSGraphicsContext.restoreGraphicsState()
+            return
+        }
         var drawingAttributes = attrs
         var size = (text as NSString).size(withAttributes: drawingAttributes)
         if size.width > slot, let font = drawingAttributes[.font] as? NSFont {

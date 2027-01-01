@@ -186,9 +186,9 @@ extension MenuBarText {
         case .netActivityGraph:
             return .textGraph(string(for: .network, sample: sample))
         case .netDown:
-            return .text("↓\(DashboardFormat.rate(sample.detail["down"]))")
+            return .text("↓\(MenuBarText.compactNetworkRate(sample.detail["down"]))")
         case .netUp:
-            return .text("↑\(DashboardFormat.rate(sample.detail["up"]))")
+            return .text("↑\(MenuBarText.compactNetworkRate(sample.detail["up"]))")
         }
     }
 }

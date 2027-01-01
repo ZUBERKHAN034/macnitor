@@ -235,13 +235,13 @@ enum MetricDetailPalette {
     static func color(_ id: MetricID) -> Color {
         switch id {
         case .cpu: .blue
-        case .gpu: .pink
-        case .memory: .purple
+        case .gpu: .purple
+        case .memory: .green
         case .battery: .green
         case .disk: .teal
-        case .network: .cyan
+        case .network: .indigo
         case .fans: .orange
-        case .sensors: .red
+        case .sensors: .orange
         }
     }
 }

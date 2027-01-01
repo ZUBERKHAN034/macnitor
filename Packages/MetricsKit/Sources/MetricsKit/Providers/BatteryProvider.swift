@@ -12,6 +12,9 @@ public final class BatteryProvider: MetricProvider, @unchecked Sendable {
     public let id: MetricID = .battery
     public let cost: SamplingCost = .medium
 
+    // Accessed only on the engine's serial queue.
+    var powerReadingsEnabled = false
+    private var powerSMC: SMCClient?
     public init() {}
 
     public var isAvailable: Bool {
@@ -60,6 +63,14 @@ public final class BatteryProvider: MetricProvider, @unchecked Sendable {
             detail.merge(smart) { _, new in new }
         }
 
+        if powerReadingsEnabled {
+            if powerSMC == nil { powerSMC = SMCClient() }
+            for (key, name) in [("PSTR", "systemPowerWatts"), ("PDTR", "adapterPowerWatts"), ("PCPC", "cpuPowerWatts")] {
+                if let watts = powerSMC?.readValue(key), watts.isFinite, (0...1000).contains(watts) {
+                    detail[name] = watts
+                }
+            }
+        }
         return MetricSample(value: fraction, unit: .fraction, detail: detail)
     }
 

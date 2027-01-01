@@ -18,12 +18,12 @@ struct NetworkDetailSnapshot: Sendable {
     /// Called on a utility task only while Network details is open. No DNS or remote requests.
     static func read() -> Self {
         var result = Self()
-        if let wifi = CWWiFiClient.shared().interface() {
+        if let wifi = CWWiFiClient.shared().interface(), wifi.powerOn() {
             result.wifiInterface = wifi.interfaceName
             let signal = wifi.rssiValue()
             result.rssi = signal < 0 && signal >= -120 ? signal : nil
             let rate = wifi.transmitRate()
-            result.linkRate = rate > 0 && rate.isFinite ? rate : nil
+            result.linkRate = result.rssi != nil && rate > 0 && rate.isFinite ? rate : nil
         }
         result.addresses = localAddresses()
         result.ports = AtobarListeningPortsScanner().scan()

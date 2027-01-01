@@ -24,8 +24,8 @@ public-IP services and internet probes are not imported.
 Battery details adapt `PowerFlowCard`, `PowerFlow`, `AccessoryBattery`, the HID reader
 from `BatterySampler`, and the device rows in `ModulePopovers`. Macnitor's registry
 current supplies the signed battery flow; unmeasured adapter/system rails stay absent.
-The power history is labeled **Battery power**, since it measures the battery rather
-than system consumption. Accessory reads run once per minute only while Battery
+Battery details request only the PSTR/PDTR/PCPC power keys while visible.
+The System Power history uses PSTR, and adapter flow uses PDTR; missing keys stay absent. Accessory reads run once per minute only while Battery
 details is visible. Malformed capacity values are rejected before integer conversion.
 `PairStats` and `SeriesPanel` retain the upstream presentation with Macnitor's bounded
 history. Dashboard glass cards use the same 5% fill and 6% border as Atobar's
@@ -41,3 +41,11 @@ The upstream license is preserved in `LICENSE` and bundled with the app under
 must comply with GPL-3.0, including corresponding source. The repository's MIT
 notice continues to apply to the original Macnitor code; it does not replace the
 GPL terms of the imported code or the combined application.
+
+Network rates adapt `CounterDelta` and the per-interface aggregation in
+`NetworkSampler`: VPN tunnel counters are excluded from the physical total, new
+interfaces start at zero delta, and reset/wrap handling follows the counter width.
+Macnitor retains its 64-bit routing-table reader. `MetricRenderView` supplies the
+triangle marker geometry and `UnitFormatter` the compact byte-rate formatting.
+Module colors follow Atobar’s `ModuleStyle`, including indigo Network, green Memory,
+teal Disk, orange Sensors and purple GPU.

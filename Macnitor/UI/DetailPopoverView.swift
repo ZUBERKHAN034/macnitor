@@ -24,7 +24,7 @@ struct DetailPopoverView: View {
     @State private var historySeconds: Double = 60
 
     private var detailTint: Color {
-        moduleID == .memory ? .green : (moduleID == .disk ? .cyan : MetricDetailPalette.color(moduleID))
+        MetricDetailPalette.color(moduleID)
     }
 
     private var sample: MetricSample? { model.latest[moduleID] }
@@ -70,12 +70,13 @@ struct DetailPopoverView: View {
                 DashboardCardBackground(fillOpacity: dashboardBackgroundOpacity, appearance: dashboardAppearance)
             }
         }
-        .onAppear { model.setGPUDetailVisible(moduleID == .cpu && model.supportsGPUDetails, source: visibilitySource) }
+        .onAppear { model.setBatteryPowerDetailVisible(moduleID == .battery, source: visibilitySource); model.setGPUDetailVisible(moduleID == .cpu && model.supportsGPUDetails, source: visibilitySource) }
         .onChange(of: moduleID) { _, id in
             selectedSeries = "total"
+            model.setBatteryPowerDetailVisible(id == .battery, source: visibilitySource)
             model.setGPUDetailVisible(id == .cpu && model.supportsGPUDetails, source: visibilitySource)
         }
-        .onDisappear { model.setGPUDetailVisible(false, source: visibilitySource) }
+        .onDisappear { model.setBatteryPowerDetailVisible(false, source: visibilitySource); model.setGPUDetailVisible(false, source: visibilitySource) }
     }
 
     private var usageTitle: String {
@@ -282,12 +283,12 @@ struct DetailPopoverView: View {
     private var diskContent: some View {
         Group {
             AtobarDetail.PopoverCard(title: String(localized: "detail.activity", defaultValue: "Activity")) {
-                ratePanel(String(localized: "disk.read", defaultValue: "Read"), key: "readRate", color: .cyan)
+                ratePanel(String(localized: "disk.read", defaultValue: "Read"), key: "readRate", color: .teal)
                 ratePanel(String(localized: "disk.write", defaultValue: "Write"), key: "writeRate", color: .orange)
                 historyPicker
             }
             AtobarDetail.PopoverCard {
-                TopProcessesView(mode: .disk, accent: .cyan)
+                TopProcessesView(mode: .disk, accent: .teal)
             }
             AtobarDetail.PopoverCard(title: String(localized: "detail.volumes", defaultValue: "Volumes")) {
                 HStack {
@@ -304,7 +305,7 @@ struct DetailPopoverView: View {
                 // DiskProvider already excludes reclaimable space from used bytes.
                 // The striped segment adds that space back beside the solid fill.
                 AtobarDetail.CapacityBar(fraction: (sample?.detail["used"] ?? 0) / total,
-                    color: .cyan, hatchedFraction: purgeable / total, height: 6)
+                    color: .teal, hatchedFraction: purgeable / total, height: 6)
                 if let purgeable = sample?.detail["purgeable"], purgeable > 0 {
                     Label(String(localized: "detail.purgeableCapacity", defaultValue: "\(MetricFormat.storageBytes(purgeable)) purgeable"), systemImage: "line.diagonal")
                         .font(.system(size: 9)).foregroundStyle(.tertiary)
@@ -347,13 +348,13 @@ struct DetailPopoverView: View {
                     .init(label: String(localized: "battery.temp", defaultValue: "Temperature"), value: reading("temperature") { String(format: "%.1f°C", $0) })
                 ])
             }
-            AtobarDetail.PopoverCard(title: String(localized: "detail.batteryPower", defaultValue: "Battery power")) {
+            AtobarDetail.PopoverCard(title: String(localized: "detail.systemPower", defaultValue: "System Total Power")) {
                 AtobarDetail.PairStats(items: [
-                    .init(label: String(localized: "detail.now", defaultValue: "Now"), value: reading("powerWatts", format: watts)),
+                    .init(label: String(localized: "detail.now", defaultValue: "Now"), value: reading("systemPowerWatts", format: watts)),
                     .init(label: String(localized: "detail.average", defaultValue: "Average"), value: batteryPowerAverage.map(watts) ?? "–"),
                     .init(label: String(localized: "detail.peak", defaultValue: "Peak"), value: batteryPowerValues.max().map(watts) ?? "–")
                 ])
-                MetricDetailChart(samples: recentSamples(.battery), key: "powerWatts", color: .yellow, floor: 1,
+                MetricDetailChart(samples: recentSamples(.battery), key: "systemPowerWatts", color: .yellow, floor: 1,
                     format: watts, height: 60)
                 historyPicker
                 Divider()
@@ -366,7 +367,7 @@ struct DetailPopoverView: View {
 
     private func watts(_ value: Double) -> String { String(format: "%.1f W", value) }
     private var batteryPowerValues: [Double] {
-        recentSamples(.battery).compactMap { $0.detail["powerWatts"] }.filter { $0.isFinite && $0 >= 0 }
+        recentSamples(.battery).compactMap { $0.detail["systemPowerWatts"] }.filter { $0.isFinite && $0 >= 0 }
     }
     private var batteryPowerAverage: Double? {
         let values = batteryPowerValues

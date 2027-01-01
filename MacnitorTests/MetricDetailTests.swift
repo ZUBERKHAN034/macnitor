@@ -79,6 +79,37 @@ final class MetricDetailTests: XCTestCase {
         XCTAssertFalse(AtobarProcessActionPolicy.allows(target, ownUID: 501, ownPID: 42))
     }
 
+    func testSystemPowerFlowUsesMeasuredSMCFields() {
+        let flow = AtobarPowerFlow.fromBatteryReadings([
+            "voltage": 12, "amperage": 500, "systemPowerWatts": 7.5, "adapterPowerWatts": 13.4
+        ])
+        XCTAssertEqual(flow.systemWatts, 7.5)
+        XCTAssertEqual(flow.adapterWatts, 13.4)
+        XCTAssertEqual(flow.batteryWatts, 6)
+        XCTAssertTrue(flow.rails.isEmpty)
+        let withoutCurrent = AtobarPowerFlow.fromBatteryReadings(["systemPowerWatts": 7.5])
+        XCTAssertEqual(withoutCurrent.systemWatts, 7.5)
+        XCTAssertNil(withoutCurrent.batteryWatts)
+    }
+
+    func testPowerRailsDoNotDependOnBatteryCurrent() {
+        let flow = AtobarPowerFlow.fromBatteryReadings(["cpuPowerWatts": 2.5, "systemPowerWatts": 7.5])
+        XCTAssertEqual(flow.rails, [.init(kind: .cpu, watts: 2.5)])
+        XCTAssertNil(flow.batteryWatts)
+        let invalid = AtobarPowerFlow.fromBatteryReadings(["systemPowerWatts": .nan, "adapterPowerWatts": -1, "cpuPowerWatts": .infinity])
+        XCTAssertNil(invalid.systemWatts)
+        XCTAssertNil(invalid.adapterWatts)
+        XCTAssertTrue(invalid.rails.isEmpty)
+    }
+
+    func testAtobarCompactNetworkFormatting() {
+        XCTAssertEqual(MenuBarText.compactNetworkRate(1000), "1.0KB")
+        XCTAssertEqual(MenuBarText.compactNetworkRate(108_000_000), "108MB")
+        XCTAssertEqual(MenuBarText.compactNetworkRate(0), "0B")
+        XCTAssertEqual(MenuBarText.compactNetworkRate(nil), "–")
+        XCTAssertEqual(MenuBarText.compactNetworkRate(.nan), "–")
+    }
+
     func testGPUOnlyLayoutMovesToCPUAndMigrationIsIdempotent() {
         let first = MenuBarPlacement.mergingGPUIntoCPU(
             components: [.gpu: [.temperature]], grouped: [.gpu, .disk],
