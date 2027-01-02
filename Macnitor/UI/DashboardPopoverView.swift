@@ -1179,7 +1179,7 @@ private struct DashboardBatteryLiquid: Shape {
     }
 }
 
-/// A glanceable summary; the category legend and swap statistics live in details.
+/// A glanceable summary with three memory readings; the full breakdown stays in details.
 private struct DashboardMemoryContent: View {
     let value: String
     let caption: String?
@@ -1193,6 +1193,15 @@ private struct DashboardMemoryContent: View {
             if let caption { DashboardCaption(text: caption) }
             Spacer(minLength: ExperienceSpacing.small)
             DashboardMemoryBreakdown(detail: detail, accent: accent)
+            HStack(alignment: .top, spacing: 4) {
+                memoryReading("active", title: String(localized: "mem.active", defaultValue: "Active"))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                memoryReading("compressed", title: String(localized: "mem.compressed", defaultValue: "Compressed"))
+                    .frame(width: 49, alignment: .leading)
+                memoryReading("free", title: String(localized: "mem.free", defaultValue: "Free"))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.top, ExperienceSpacing.tiny)
             Spacer(minLength: ExperienceSpacing.small)
             if let pressure = chips.first(where: { $0.symbol == "gauge.with.needle" }) {
                 HStack {
@@ -1208,6 +1217,21 @@ private struct DashboardMemoryContent: View {
             }
         }
     }
+    private func memoryReading(_ key: String, title: String) -> some View {
+        let amount = detail[key].flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+        return VStack(alignment: .leading, spacing: 1) {
+            Text(title)
+                .font(.system(size: 8))
+                .foregroundStyle(.secondary)
+            Text(amount.map(MetricFormat.bytes) ?? DashboardFormat.missingValue)
+                .font(.system(size: 9, weight: .medium))
+                .monospacedDigit()
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .accessibilityElement(children: .combine)
+    }
+
 }
 
 struct DashboardMemoryBreakdown: View {
