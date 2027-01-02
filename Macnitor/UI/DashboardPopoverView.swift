@@ -523,7 +523,15 @@ private struct DashboardModuleCard: View {
         let accent = MetricDetailPalette.color(id)
         let value = DashboardFormat.primaryValue(for: id, sample: sample)
         switch id {
-        case .cpu, .gpu:
+        case .cpu:
+            DashboardCPUContent(
+                value: value,
+                caption: facts.captionText,
+                sample: sample,
+                history: model.historySamples(.cpu, count: 120),
+                accent: accent
+            )
+        case .gpu:
             DashboardLoadContent(
                 value: value,
                 caption: facts.captionText,
@@ -807,6 +815,80 @@ private struct DashboardLoadContent: View {
             }
         }
         DashboardHistoryBars(values: history, accent: accent)
+    }
+}
+
+/// Usage over time and current per-core loads share one compact chart area.
+private struct DashboardCPUContent: View {
+    let value: String
+    let caption: String?
+    let sample: MetricSample
+    let history: [MetricSample]
+    let accent: Color
+
+    private static let kinds = AtobarCoreTopology.kinds(
+        clusterTypes: AtobarCoreTopology.readClusterTypes(),
+        totalCores: ProcessInfo.processInfo.processorCount, perfLevel1Count: nil
+    )
+
+    private var cores: [(index: Int, load: Double?)] {
+        guard let count = sample.detail["coreCount"], count.isFinite, count > 0, count <= 4096 else { return [] }
+        let indices = Array(0..<Int(count))
+        let ordered = AtobarCoreTopology.displayOrder(Self.kinds).filter { indices.contains($0) }
+        return (ordered + indices.filter { !ordered.contains($0) }).map { index in
+            let load = sample.detail["core\(index)"].flatMap {
+                $0.isFinite && (0...1).contains($0) ? $0 : nil
+            }
+            return (index, load)
+        }
+    }
+
+    private var recentHistory: [MetricSample] {
+        guard let end = history.last?.timestamp else { return [] }
+        return history.filter { end.timeIntervalSince($0.timestamp) <= 60 }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: ExperienceSpacing.tiny) {
+            DashboardValueText(text: value)
+            if let caption { DashboardCaption(text: caption) }
+            Spacer(minLength: 2)
+            VStack(spacing: 4) {
+                MetricDetailChart(samples: recentHistory, color: accent, height: 32, showsAxis: false)
+                    .environment(\.detailHistorySeconds, 60)
+                if !cores.isEmpty {
+                    HStack(alignment: .bottom, spacing: 2) {
+                        ForEach(cores, id: \.index) { core in
+                            GeometryReader { geometry in
+                                ZStack(alignment: .bottom) {
+                                    RoundedRectangle(cornerRadius: 1.5)
+                                        .fill(.primary.opacity(0.07))
+                                    if let load = core.load {
+                                        RoundedRectangle(cornerRadius: 1.5)
+                                            .fill(coreColor(core.index))
+                                            .frame(height: max(1, geometry.size.height * load))
+                                    }
+                                }
+                            }
+                            .help(String(localized: "detail.coreUsage",
+                                defaultValue: "Core \(core.index + 1): \(core.load.map { MetricFormat.percent($0, decimals: 0) } ?? DashboardFormat.missingValue)"))
+                        }
+                    }
+                    .frame(height: 18)
+                }
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func coreColor(_ index: Int) -> Color {
+        guard Self.kinds.indices.contains(index) else { return accent }
+        switch Self.kinds[index] {
+        case .performance: return .indigo
+        case .efficiency: return .teal
+        case .middle: return .purple
+        case .other: return accent
+        }
     }
 }
 
@@ -1097,7 +1179,7 @@ private struct DashboardBatteryLiquid: Shape {
     }
 }
 
-/// The same memory composition as details, arranged as a compact card legend.
+/// A glanceable summary; the category legend and swap statistics live in details.
 private struct DashboardMemoryContent: View {
     let value: String
     let caption: String?
@@ -1106,71 +1188,37 @@ private struct DashboardMemoryContent: View {
     let accent: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: ExperienceSpacing.hairline) {
-            VStack(alignment: .leading, spacing: ExperienceSpacing.hairline) {
-                DashboardValueText(text: value)
-                if let caption {
-                    Text(caption)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-            }
+        VStack(alignment: .leading, spacing: ExperienceSpacing.tiny) {
+            DashboardValueText(text: value)
+            if let caption { DashboardCaption(text: caption) }
+            Spacer(minLength: ExperienceSpacing.small)
             DashboardMemoryBreakdown(detail: detail, accent: accent)
-            Spacer(minLength: 0)
-            DashboardChipRow(chips: chips)
-                .padding(.top, ExperienceSpacing.tiny)
+            Spacer(minLength: ExperienceSpacing.small)
+            if let pressure = chips.first(where: { $0.symbol == "gauge.with.needle" }) {
+                HStack {
+                    Text(pressure.label ?? "")
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    Text(pressure.text)
+                        .monospacedDigit()
+                        .foregroundStyle(pressure.tint ?? .secondary)
+                }
+                .font(.caption)
+                .lineLimit(1)
+            }
         }
     }
 }
 
 struct DashboardMemoryBreakdown: View {
-    private struct Part: Identifiable {
-        let key: String
-        let title: String
-        let tintStrength: Double
-        let amount: Double
-
-        var id: String { key }
-    }
-
     let detail: [String: Double]
     let accent: Color
 
-    private var parts: [Part] {
-        Self.definitions.compactMap { definition in
-            let (key, title, tintStrength) = definition
-            guard let amount = detail[key], amount.isFinite, amount >= 0 else { return nil }
-            return Part(key: key, title: title, tintStrength: tintStrength, amount: amount)
-        }
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: ExperienceSpacing.tiny) {
-            AtobarDetail.SegmentedUsageBar(
-                segments: Self.segments(detail: detail, accent: accent), showLegend: false
-            )
-            .padding(.bottom, ExperienceSpacing.tiny)
-
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3),
-                      alignment: .leading, spacing: ExperienceSpacing.tiny) {
-                ForEach(parts) { part in
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(part.title)
-                            .foregroundStyle(.secondary)
-                        Text(MetricFormat.bytes(part.amount))
-                            .monospacedDigit()
-                    }
-                    .font(.system(size: 8.5))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-
-        }
+        AtobarDetail.SegmentedUsageBar(
+            segments: Self.segments(detail: detail, accent: accent), showLegend: false
+        )
+        .accessibilityLabel(Self.accessibilityFacts(in: detail).joined(separator: ", "))
     }
 
     static func segments(detail: [String: Double], accent: Color) -> [AtobarDetail.UsageSegment] {
