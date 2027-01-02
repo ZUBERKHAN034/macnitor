@@ -553,6 +553,7 @@ private struct DashboardModuleCard: View {
                 ).map(DashboardFormat.batteryPowerText),
                 fraction: sample.value,
                 caption: facts.captionText,
+                estimate: facts.chips.first { $0.symbol == "clock" },
                 chargingIconState: BatteryChargeIconState.resolve(
                     isOnBattery: model.isOnBattery,
                     isCharging: (sample.detail["charging"] ?? 0) > 0,
@@ -648,7 +649,7 @@ private struct DashboardModuleCard: View {
             }
         }
         parts.append(state.localizedName)
-        parts += id == .battery ? facts.caption : facts.spoken
+        parts += facts.spoken
         return DashboardFormat.spokenList(parts)
     }
 }
@@ -934,6 +935,7 @@ private struct DashboardBatteryContent: View {
     let power: String?
     let fraction: Double
     let caption: String?
+    let estimate: DashboardChipFact?
     let chargingIconState: BatteryChargeIconState
     let accent: Color
     let powerHistory: [Double]
@@ -956,6 +958,14 @@ private struct DashboardBatteryContent: View {
                     Text(caption ?? DashboardFormat.missingValue)
                         .font(.system(size: 10)).foregroundStyle(.secondary)
                         .lineLimit(1).minimumScaleFactor(0.7)
+                    if let estimate {
+                        Text(estimate.text)
+                            .font(.system(size: 10, weight: .medium))
+                            .monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.75)
+                            .help(estimate.label ?? "")
+                            .accessibilityLabel(estimate.spoken)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -1087,8 +1097,7 @@ private struct DashboardBatteryLiquid: Shape {
     }
 }
 
-/// A total-memory stacked bar plus a compact legend. The three states share the
-/// current accent hue at different strengths so their amounts are easy to compare.
+/// The same memory composition as details, arranged as a compact card legend.
 private struct DashboardMemoryContent: View {
     let value: String
     let caption: String?
@@ -1112,7 +1121,7 @@ private struct DashboardMemoryContent: View {
             DashboardMemoryBreakdown(detail: detail, accent: accent)
             Spacer(minLength: 0)
             DashboardChipRow(chips: chips)
-                .padding(.top, ExperienceSpacing.xSmall + ExperienceSpacing.tiny)
+                .padding(.top, ExperienceSpacing.tiny)
         }
     }
 }
@@ -1133,57 +1142,51 @@ struct DashboardMemoryBreakdown: View {
     private var parts: [Part] {
         Self.definitions.compactMap { definition in
             let (key, title, tintStrength) = definition
-            guard let amount = detail[key], amount >= 0 else { return nil }
+            guard let amount = detail[key], amount.isFinite, amount >= 0 else { return nil }
             return Part(key: key, title: title, tintStrength: tintStrength, amount: amount)
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: ExperienceSpacing.tiny) {
-            GeometryReader { geometry in
-                HStack(spacing: 1) {
-                    ForEach(parts) { part in
-                        Rectangle()
-                            .fill(accent.opacity(part.tintStrength))
-                            .frame(width: segmentWidth(part, in: geometry.size.width))
-                    }
-                    Spacer(minLength: 0)
-                }
-                .background(Color.primary.opacity(0.08))
-                .clipShape(Capsule())
-            }
-            .frame(height: 5)
-            .padding(.bottom, ExperienceSpacing.small)
+            AtobarDetail.SegmentedUsageBar(
+                segments: Self.segments(detail: detail, accent: accent), showLegend: false
+            )
+            .padding(.bottom, ExperienceSpacing.tiny)
 
-            ForEach(parts) { part in
-                HStack(spacing: ExperienceSpacing.xSmall) {
-                    RoundedRectangle(cornerRadius: 1, style: .continuous)
-                        .fill(accent.opacity(part.tintStrength))
-                        .frame(width: 6, height: 6)
-                    Text(part.title)
-                        .foregroundStyle(.secondary)
-                    Spacer(minLength: ExperienceSpacing.xSmall)
-                    Text(MetricFormat.bytes(part.amount))
-                        .monospacedDigit()
-                        .frame(maxWidth: .infinity, alignment: .trailing)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3),
+                      alignment: .leading, spacing: ExperienceSpacing.tiny) {
+                ForEach(parts) { part in
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(part.title)
+                            .foregroundStyle(.secondary)
+                        Text(MetricFormat.bytes(part.amount))
+                            .monospacedDigit()
+                    }
+                    .font(.system(size: 8.5))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .font(.system(size: 8.5))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
             }
 
         }
     }
 
-    private func segmentWidth(_ part: Part, in width: CGFloat) -> CGFloat {
-        guard let total = detail["total"], total > 0 else { return 0 }
-        return width * min(max(part.amount / total, 0), 1)
+    static func segments(detail: [String: Double], accent: Color) -> [AtobarDetail.UsageSegment] {
+        let total = detail["total"].flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+        return definitions.compactMap { key, title, strength in
+            guard let amount = detail[key], amount.isFinite, amount >= 0 else { return nil }
+            return .init(label: title, fraction: total.map { amount / $0 } ?? 0,
+                color: key == "free" ? .primary.opacity(0.2) : accent.opacity(strength),
+                detail: MetricFormat.bytes(amount), hatched: key == "inactive")
+        }
     }
 
     static func accessibilityFacts(in detail: [String: Double]) -> [String] {
-        var facts: [String] = definitions.compactMap { definition -> String? in
+        let facts: [String] = definitions.compactMap { definition -> String? in
             let (key, title, _) = definition
-            guard let amount = detail[key], amount >= 0 else { return nil }
+            guard let amount = detail[key], amount.isFinite, amount >= 0 else { return nil }
             return DashboardFormat.spokenList([title, MetricFormat.bytes(amount)])
         }
         return facts
@@ -1191,8 +1194,10 @@ struct DashboardMemoryBreakdown: View {
 
     private static let definitions: [(String, String, Double)] = [
         ("active", String(localized: "mem.active", defaultValue: "Active"), 1),
-        ("wired", String(localized: "mem.wired", defaultValue: "Wired"), 0.68),
-        ("compressed", String(localized: "mem.compressed", defaultValue: "Compressed"), 0.38)
+        ("wired", String(localized: "mem.wired", defaultValue: "Wired"), 0.65),
+        ("compressed", String(localized: "mem.compressed", defaultValue: "Compressed"), 0.4),
+        ("inactive", String(localized: "detail.inactive", defaultValue: "Inactive"), 1),
+        ("free", String(localized: "mem.free", defaultValue: "Free"), 0.2)
     ]
 }
 
@@ -1215,7 +1220,7 @@ private struct DashboardNetworkContent: View {
         let currentNetworkInfo = latestNetworkInfo ?? systemInfo
         VStack(alignment: .leading, spacing: 0) {
             DashboardNetworkTrafficRow(
-                symbol: "arrowtriangle.down.fill",
+                direction: .download,
                 label: String(localized: "net.down", defaultValue: "Download"),
                 rate: down,
                 history: downloadHistory,
@@ -1223,7 +1228,7 @@ private struct DashboardNetworkContent: View {
             )
             Spacer(minLength: ExperienceSpacing.xSmall)
             DashboardNetworkTrafficRow(
-                symbol: "arrowtriangle.up.fill",
+                direction: .upload,
                 label: String(localized: "net.up", defaultValue: "Upload"),
                 rate: up,
                 history: uploadHistory,
@@ -1252,7 +1257,7 @@ private struct DashboardNetworkContent: View {
 }
 
 private struct DashboardNetworkTrafficRow: View {
-    let symbol: String
+    let direction: NetworkTrafficDirection
     let label: String
     let rate: Double?
     let history: [DashboardNetworkPoint]
@@ -1264,9 +1269,9 @@ private struct DashboardNetworkTrafficRow: View {
                 .fill(Color.primary.opacity(DashboardStyle.chipFillOpacity))
                 .frame(width: 22, height: 22)
                 .overlay {
-                    Image(systemName: symbol)
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(accent)
+                    Path(direction.path(in: CGRect(x: 0, y: 0, width: 8.25, height: 6.75)))
+                        .fill(Color.primary)
+                        .frame(width: 8.25, height: 6.75)
                 }
                 .accessibilityHidden(true)
 
@@ -1508,10 +1513,6 @@ private struct DashboardDeviceCard: View {
                             .lineLimit(1)
                     }
                 }
-                if model.availableModules.contains(.battery) {
-                    Spacer(minLength: 0)
-                    DashboardDeviceBatteryTime(model: model)
-                }
             }
         }
         .accessibilityElement(children: .combine)
@@ -1523,26 +1524,6 @@ private struct DashboardDeviceCard: View {
     private var uptime: String {
         // Since boot, sleep included, as `uptime` and System Information count it.
         DashboardFormat.uptime(SystemUptime.sinceBoot)
-    }
-}
-
-/// Live battery estimates stay in a leaf so the static Device facts stay inexpensive.
-private struct DashboardDeviceBatteryTime: View {
-    let model: AppModel
-
-    var body: some View {
-        let sample = model.latest[.battery]
-        let status = BatteryPowerStatus.resolve(sample?.detail ?? [:], isOnBattery: model.isOnBattery)
-        VStack(alignment: .trailing, spacing: 1) {
-            Text(status.estimateLabel ?? status.localizedName)
-                .font(.caption).foregroundStyle(.secondary)
-                .lineLimit(1).minimumScaleFactor(0.75)
-            Text(sample.flatMap { status.estimate(in: $0.detail) }.map { DashboardFormat.duration(minutes: $0) }
-                 ?? DashboardFormat.missingValue)
-                .font(.subheadline.weight(.semibold)).monospacedDigit()
-                .lineLimit(1).minimumScaleFactor(0.75)
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 

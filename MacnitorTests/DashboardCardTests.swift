@@ -155,6 +155,20 @@ final class DashboardCardTests: XCTestCase {
         XCTAssertEqual(DashboardFormat.memorySwapUsed(0), "0.00 MB")
     }
 
+    func testMemoryCompositionSharesAllReportedCategories() {
+        let detail: [String: Double] = [
+            "total": 1000, "active": 300, "wired": 200,
+            "compressed": 100, "inactive": 250, "free": 150
+        ]
+        let segments = DashboardMemoryBreakdown.segments(detail: detail, accent: .green)
+        XCTAssertEqual(segments.map(\.fraction), [0.3, 0.2, 0.1, 0.25, 0.15])
+        XCTAssertEqual(segments.map(\.detail), [300, 200, 100, 250, 150].map { MetricFormat.bytes(Double($0)) })
+        XCTAssertEqual(segments.map(\.hatched), [false, false, false, true, false])
+        XCTAssertTrue(DashboardMemoryBreakdown.segments(detail: [:], accent: .green).isEmpty)
+        XCTAssertTrue(DashboardMemoryBreakdown.segments(
+            detail: ["active": .nan, "free": -1], accent: .green).isEmpty)
+    }
+
     /// A pressure level the kernel does not define is not guessed at, and swap is
     /// only stated when there is a swap file to be using.
     func testMemoryLeavesOutUndefinedPressureAndAbsentSwap() {

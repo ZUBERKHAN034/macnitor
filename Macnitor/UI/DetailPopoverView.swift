@@ -264,19 +264,7 @@ struct DetailPopoverView: View {
     }
 
     private var memorySegments: [AtobarDetail.UsageSegment] {
-        let detail = sample?.detail ?? [:]
-        let total = max(detail["total"] ?? 1, 1)
-        let definitions: [(String, String, Color, Bool)] = [
-            ("active", String(localized: "mem.active", defaultValue: "Active"), .green, false),
-            ("wired", String(localized: "mem.wired", defaultValue: "Wired"), .green.opacity(0.65), false),
-            ("compressed", String(localized: "mem.compressed", defaultValue: "Compressed"), .green.opacity(0.4), false),
-            ("inactive", String(localized: "detail.inactive", defaultValue: "Inactive"), .green, true),
-            ("free", String(localized: "mem.free", defaultValue: "Free"), .primary.opacity(0.2), false)
-        ]
-        return definitions.map { key, label, color, hatched in
-            .init(label: label, fraction: (detail[key] ?? 0) / total, color: color,
-                  detail: reading(key, format: MetricFormat.bytes), hatched: hatched)
-        }
+        DashboardMemoryBreakdown.segments(detail: sample?.detail ?? [:], accent: .green)
     }
 
     private static let volumeName = (try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeNameKey]))?.volumeName ?? "–"
@@ -564,7 +552,7 @@ struct DetailPopoverView: View {
         if moduleID == .sensors, let sample {
             return String(format: "%.1f°C", sample.value)
         }
-        if [.cpu, .gpu, .memory, .disk, .battery].contains(moduleID), let sample, sample.value.isFinite {
+        if [.cpu, .gpu, .disk, .battery].contains(moduleID), let sample, sample.value.isFinite {
             return MetricFormat.percent(sample.value, decimals: 0)
         }
         return DashboardFormat.primaryValue(for: moduleID, sample: sample)

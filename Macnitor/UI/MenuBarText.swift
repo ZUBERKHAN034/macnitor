@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 import MetricsKit
 
 /// Produces the per-module menu bar string and whether to show a sparkline.
@@ -51,5 +52,21 @@ enum MenuBarText {
         default:
             return MetricFormat.percent(sample.value, decimals: 0)
         }
+    }
+}
+
+/// Shared triangle geometry; coordinates use a top-left origin.
+enum NetworkTrafficDirection {
+    case download, upload
+
+    func path(in rect: CGRect) -> CGPath {
+        let path = CGMutablePath()
+        let base = self == .download ? rect.minY : rect.maxY
+        let tip = self == .download ? rect.maxY : rect.minY
+        path.move(to: CGPoint(x: rect.minX, y: base))
+        path.addLine(to: CGPoint(x: rect.maxX, y: base))
+        path.addLine(to: CGPoint(x: rect.midX, y: tip))
+        path.closeSubpath()
+        return path
     }
 }

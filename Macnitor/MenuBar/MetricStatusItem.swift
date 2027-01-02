@@ -361,15 +361,14 @@ final class MetricStatusItem: NSObject {
                                          slot: CGFloat, baselineY: CGFloat) {
         if text.first == "↓" || text.first == "↑" {
             let up = text.first == "↑"
-            let path = NSBezierPath()
-            let center = CGPoint(x: 3, y: baselineY + 5)
-            let direction: CGFloat = up ? 1 : -1
-            path.move(to: CGPoint(x: center.x - 2.75, y: center.y - direction * 2.25))
-            path.line(to: CGPoint(x: center.x + 2.75, y: center.y - direction * 2.25))
-            path.line(to: CGPoint(x: center.x, y: center.y + direction * 2.25))
-            path.close()
-            NSColor.labelColor.setFill()
-            path.fill()
+            // AppKit's image coordinates are bottom-up, unlike SwiftUI's.
+            let direction: NetworkTrafficDirection = up ? .download : .upload
+            let path = direction.path(in: CGRect(x: 0.25, y: baselineY + 2.75, width: 5.5, height: 4.5))
+            if let context = NSGraphicsContext.current?.cgContext {
+                context.setFillColor(NSColor.labelColor.cgColor)
+                context.addPath(path)
+                context.fillPath()
+            }
             NSGraphicsContext.saveGraphicsState()
             let transform = AffineTransform(translationByX: 8, byY: 0)
             (transform as NSAffineTransform).concat()
