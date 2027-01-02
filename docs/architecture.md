@@ -1,6 +1,6 @@
 # Architecture
 
-How mectrics is put together and why. This assumes general application experience rather
+How macnitor is put together and why. This assumes general application experience rather
 than familiarity with AppKit, IOKit, or the SMC.
 
 ## The split
@@ -24,7 +24,7 @@ flowchart LR
         ST --> AE
     end
 
-    subgraph app["Mectrics.app — LSUIElement agent, no Dock icon"]
+    subgraph app["Macnitor.app — LSUIElement agent, no Dock icon"]
         AM["<b>AppModel</b><br/><i>@Observable</i>"]
         MB["<b>MenuBarController</b><br/>one NSStatusItem per component,<br/>or one logo item"]
         PO["<b>Popovers</b><br/>details · dashboard · Settings"]
@@ -34,8 +34,8 @@ flowchart LR
         AM --> AL
     end
 
-    WG["<b>MectricsWidget</b><br/><i>WidgetKit extension</i>"]
-    CLI["<b>mectrics CLI</b><br/><i>check · snapshot · watch · doctor</i>"]
+    WG["<b>MacnitorWidget</b><br/><i>WidgetKit extension</i>"]
+    CLI["<b>macnitor CLI</b><br/><i>check · snapshot · watch · doctor</i>"]
 
     EG -->|"sampling policy"| SS
     ST -->|"snapshot"| AM
@@ -135,7 +135,7 @@ Both state conditions run through the same sustained-duration and cooldown machi
 number rules (`SystemConditionMonitor`): a state has to persist for the rule's window before
 it alerts, because a build that pushes the chip into throttling for twenty seconds is
 ordinary work, not news. `EnergyGuard` reads the same thermal enum it uses to slow its own
-sampling, so Mectrics eases off on exactly the states it would report.
+sampling, so Macnitor eases off on exactly the states it would report.
 
 ## Menu bar rendering
 
@@ -164,7 +164,7 @@ starts empty for anyone who already had a menu bar.
 **The Dashboard icon can be hidden, and a module click can open the Dashboard.** A master
 `dashboardIconVisible` switch (default on) takes the logo item out of the menu bar even
 when cards are grouped into it, and `moduleClickBehavior` decides what a module item
-opens: its own detail (the default, and the behavior Mectrics has always had) or the
+opens: its own detail (the default, and the behavior Macnitor has always had) or the
 Dashboard, anchored to the clicked item and showing every watched module as a card. Both
 live in **Settings → Menu Bar**, and the defaults reproduce the pre-hiding menu bar
 exactly. Hiding the icon is a change in which items exist, so it goes through the rebuild
@@ -191,8 +191,8 @@ everything it turns on goes to the Dashboard.
 
 - One `NSStatusItem` per enabled **component**, not per module — Battery can contribute its
   icon and its health as two independent items.
-- CPU, Memory, and GPU can each contribute an independent temperature item when the Mac
-  reports a recognized sensor for that hardware domain.
+- CPU and Memory can contribute independent temperature items when the Mac reports
+  a recognized sensor. GPU readings are a section within CPU details.
 - Each item renders text plus an optional sparkline into an `NSImage` assigned to the button.
   This avoids subview layout, is pixel-precise, and adapts correctly to light and dark.
 - **Width stability is a hard rule.** Each component reserves a fixed text width from a
@@ -209,8 +209,8 @@ everything it turns on goes to the Dashboard.
 
 ### Single icon
 
-`MectricsStatusItem` has nothing to redraw. Its image is a template drawn in code from the
-app icon's geometry (`MectricsGlyph`), so it is sharp at every backing scale, and AppKit
+`MacnitorStatusItem` has nothing to redraw. Its image is a template drawn in code from the
+app icon's geometry (`MacnitorGlyph`), so it is sharp at every backing scale, and AppKit
 tints a template for light, dark, and tinted menu bars on its own. The item's length is
 fixed at 26 pt and even, and the 20 × 14 pt
 image has whole, even sides, so at 1x the logo sits on whole pixels instead of being
@@ -233,7 +233,7 @@ has something to report. A thin symbol gains from colour; a solid letter loses. 
 drawn in the label colour of the menu bar's own appearance and the badge carries the tint
 beside it — which makes the badged mark a two-colour image and therefore not a template.
 That has a cost the plain logo does not pay: it is drawn for one appearance, so the
-appearance is part of its cache key and of `MectricsStatusItem`'s render inputs, and a Mac
+appearance is part of its cache key and of `MacnitorStatusItem`'s render inputs, and a Mac
 changing theme redraws it on the next cycle. Every colour is resolved inside
 `performAsCurrentDrawingAppearance`, the tint included — `.unavailable` tints with
 `secondaryLabelColor`, and resolving that against the wrong appearance put a light-grey
@@ -256,7 +256,7 @@ popovers use, so a click on another item replaces its content rather than
 stacking a second popover, and it is dismissed the same way. It is a popover, not a panel:
 it is on screen from a click until the next click elsewhere, and is not the always-visible
 second surface the floating panel was (see [Health](#health)). It is anchored to the
-Mectrics logo when that item is present, and to the clicked module item when the click
+Macnitor logo when that item is present, and to the clicked module item when the click
 behavior opens the Dashboard from a module.
 
 - Cards follow the menu bar's module order, then a Device card that no provider backs:
@@ -279,17 +279,19 @@ behavior opens the Dashboard from a module.
   cycle. It reads in days, hours, and minutes, so a minute is as often as the string can
   change; following `latest` would re-evaluate the card sixty times for every time it had
   news.
-- The default cards are CPU, Memory, Battery, Network, and Disk. GPU and Fans are `.heavy`
-  providers, so the dashboard offers them but never turns them on for anyone.
+- Clean installs start with CPU and Memory cards. GPU is no longer independently
+  placeable: its utilization, memory, and temperature are shown within CPU details.
+  Legacy GPU-only placements migrate to CPU; an existing CPU placement stays intact.
+  The GPU provider remains available to saved alert rules and the read-only CLI.
 - The popover's own body reads only settings. Each card is a leaf view that reads the
   samples, so a new reading re-evaluates the cards and nothing around them. Facts no sample
   carries — the local address and interface name, the startup volume's name — are read
   once as the popover appears, never from a view's body.
 - While it is open, `MenuBarController` reports every dashboard module visible. That is
-  what has the SMC's temperatures read while it is open — the CPU and GPU cards show one,
-  and so does the detail behind CPU, Memory, and GPU — and what tells Energy Guard that
-  GPU and Fans readings are on screen, so its protected mode does not suspend them. The
-  report is one batch: `onDetailVisibilityChanged` takes a set and
+  what has the SMC's temperatures read while it is open — CPU and Memory details show
+  them. CPU detail visibility uses presentation tokens to enable the GPU provider only
+  while a CPU detail is open. Energy Guard protects these GPU readings and visible Fans
+  readings from suspension. The dashboard visibility report is one batch: `onDetailVisibilityChanged` takes a set and
   `AppModel.setVisibleDetailModules` replaces the whole set, so opening the dashboard asks
   the engine for one forced refresh rather than one per card. Back-to-back refreshes would
   read the SMC several times over and measure CPU load and network rates across a few
@@ -307,12 +309,20 @@ behavior opens the Dashboard from a module.
 
 ## Windows and the Dock
 
-Mectrics is an `LSUIElement` agent: it launches with no Dock icon and no main window. It
+Activity Monitor actions carry the originating metric: CPU and GPU open its CPU tab,
+Memory opens Memory, and Network opens Network. Top-process rows use their list's
+metric as well. The launcher asks Activity Monitor to quit, waits up to three seconds,
+then writes its undocumented `SelectedTab` preference before reopening it. If it does
+not exit, the launcher only brings it forward; it never force-quits it or writes the
+preference while it is running. Repeated clicks during the wait share one launch task.
+Battery and Disk retain their existing System Settings destinations.
+
+Macnitor is an `LSUIElement` agent: it launches with no Dock icon and no main window. It
 becomes a regular application only while one of its own standard windows is on screen —
 Settings, the Attention Log, Diagnostics, a metric detail, About, What's New, onboarding —
 and drops back to `.accessory` when the last of them closes.
 
-[`DockPresence`](../Mectrics/App/DockPresence.swift) owns that decision and every window
+[`DockPresence`](../Macnitor/App/DockPresence.swift) owns that decision and every window
 controller reports to it. The question cannot be answered from `NSApplication.windows`:
 that collection also holds the window behind each status item, which is visible for the
 whole life of the app, so "any visible window" is permanently true and the icon never goes
@@ -325,6 +335,14 @@ Settings drops its window on close rather than keeping it for the session. It is
 heaviest surface — a SwiftUI window's working set is most of the footprint a menu bar agent
 is budgeted for, about 35 MB on the reference Mac — and the selected pane and frame are
 restored from preferences when it opens again.
+
+The Settings sidebar separates General, Menu Bar, Alerts, Privacy, and Advanced in a
+shared window. A consistent page heading and grouped form rows align labels with native
+controls. Appearance, alert editing, command-line setup, and the Dashboard layout editor
+open focused sheets. Module component choices and maintenance use progressive disclosure
+without changing saved values. The Dashboard's live card tree exists only while its editor
+is presented. Live alert and energy status remain leaf views so sampling does not rebuild
+the surrounding forms.
 
 What's New is keyed by version. `ReleaseHighlights` maps a marketing version to the two or
 three things worth telling someone about, and the window shows the running build's entry;
@@ -348,21 +366,21 @@ banner.
 
 That banner is why the Compact Health item no longer exists. The two read the same
 `healthConditions` and showed the same worst condition, one in a banner and one in an icon
-beside it — the duplication this section exists to record. The state rides on the Mectrics
+beside it — the duplication this section exists to record. The state rides on the Macnitor
 icon as a badge instead, so one icon means one icon. Nothing was lost with the item: its
 switch is gone with it. The Dashboard icon is the badge's one home, which is why it cannot
 be hidden while an alert rule is on — a rule still notifies and logs either way, but the
 badge has nowhere else to live.
 
-The bundled `mectrics` CLI is a read-only automation interface for unattended machines,
+The bundled `macnitor` CLI is a read-only automation interface for unattended machines,
 not another dashboard. The app owns configuration. The CLI reads its enabled rules and can:
 
 - wait for actual activation and recovery transitions, then print each new event as text
   or newline-delimited JSON without emitting an initial snapshot;
 - list the effective rules in a stable, versioned JSON envelope;
-- compare one fresh set of readings with the configured limits through `mectrics check`
+- compare one fresh set of readings with the configured limits through `macnitor check`
   and return a script-friendly exit code;
-- capture every available module once through `mectrics snapshot`, including the full
+- capture every available module once through `macnitor snapshot`, including the full
   detail dictionary in its versioned JSON output.
 
 The one-shot check deliberately reports `limitCrossed`, not `active`: it does not wait for
@@ -393,14 +411,14 @@ its rule configuration at startup; changing rules in the app requires restarting
 This keeps incident state transitions deterministic and is stated in the public help.
 
 The executable remains inside the signed app bundle. The optional **Install CLI…** action
-creates `/usr/local/bin/mectrics` as a symbolic link to that executable, so app updates also
+creates `/usr/local/bin/macnitor` as a symbolic link to that executable, so app updates also
 update the command. It downloads no second binary and installs no background service. The
 installer refuses to overwrite an unrelated command at that path, and app removal also
-removes a link that belongs to Mectrics.
+removes a link that belongs to Macnitor.
 
 The internal `metricskit-demo` executable is separate. It renders every provider in a live
 terminal view for development and hardware validation, is available only through SwiftPM,
-and is not embedded in `Mectrics.app`.
+and is not embedded in `Macnitor.app`.
 
 ## Widget
 
@@ -458,7 +476,7 @@ the widget is positioned as "at a glance" while the menu bar carries the real-ti
   diagnose a failed budget because observation has its own cost.
 - A gate covers two workloads, because they fail for different reasons: the menu bar on its
   own, and Settings deliberately open. `--profile` declares the rules and layout under
-  measurement, `--settings <pane>` sends the app a `mectrics://` route so the window that
+  measurement, `--settings <pane>` sends the app a `macnitor://` route so the window that
   is being measured is the one that was asked for.
 
 ### Where the cost actually is
@@ -571,10 +589,10 @@ minutes does not qualify the memory-growth gate and cannot be described as a soa
 - `MetricsKitTests` covers computation correctness (Δbytes/Δt, CPU percentages), alert
   state transitions and JSON contracts, and store behaviour including concurrent reads
   and writes.
-- `MectricsCLITests` covers typed parsing, public exit codes, golden JSON fixtures,
+- `MacnitorCLITests` covers typed parsing, public exit codes, golden JSON fixtures,
   provider-failure freshness, stdout/stderr separation, and actual executable processes
   with isolated preferences.
-- `MectricsTests` covers app-layer logic: alert rules, Energy Guard, the Attention Log,
+- `MacnitorTests` covers app-layer logic: alert rules, Energy Guard, the Attention Log,
   diagnostics export redaction, module placement and what
   each one watches, the dashboard's card layout and formatting, and URL routing.
 - XCTest microbenchmarks cover the ring-buffer hot path, menu bar formatting, and Energy
@@ -586,11 +604,11 @@ minutes does not qualify the memory-growth gate and cannot be described as a soa
 ## Repository layout
 
 ```
-mectrics/
+macnitor/
 ├── project.yml               # XcodeGen definition — the source of the Xcode project
 ├── AGENTS.md                 # conventions (source of truth for contributors)
 ├── docs/                     # this document, its assets, and the folder index
-├── Mectrics/                 # menu bar app (SwiftUI + AppKit)
+├── Macnitor/                 # menu bar app (SwiftUI + AppKit)
 │   ├── App/                  # AppDelegate, AppModel, login item, widget snapshots
 │   ├── MenuBar/              # NSStatusItem controllers, menu bar styles, sparkline drawing
 │   ├── UI/                   # popovers, dashboard, logo, formatting, themes, localization
@@ -602,18 +620,38 @@ mectrics/
 │   ├── Release/              # About, What's New, update status (Sparkle)
 │   ├── Settings/             # General / Menu Bar builder / Alerts
 │   └── Resources/            # Localizable.xcstrings, assets, privacy manifest
-├── MectricsShared/           # types shared between app and widget
-├── MectricsWidget/           # small/medium/large WidgetKit overview
-├── MectricsTests/            # app-layer unit tests
+├── MacnitorShared/           # types shared between app and widget
+├── MacnitorWidget/           # small/medium/large WidgetKit overview
+├── MacnitorTests/            # app-layer unit tests
 ├── Packages/MetricsKit/      # the metric engine (SwiftPM)
 │   ├── Sources/MetricsKit/   # providers, scheduler, store, alerts, engine, sharing
-│   ├── Sources/MectricsCLICore/ # testable command parsing, sampling, output contracts
-│   ├── Sources/MectricsCLI/  # read-only user automation interface
+│   ├── Sources/MacnitorCLICore/ # testable command parsing, sampling, output contracts
+│   ├── Sources/MacnitorCLI/  # read-only user automation interface
 │   ├── Sources/MetricsKitDemo/ # internal live provider readout
 │   └── Tests/                # engine and CLI contract suites
 └── scripts/
     ├── release.sh            # archive → sign → DMG → notarize → staple
     ├── release-candidate.sh  # private notarized candidate, no appcast mutation
     ├── performance/          # Release process and CLI measurement gates
-    └── uninstall.sh          # manual removal for a Mectrics that will not open
+    └── uninstall.sh          # manual removal for a Macnitor that will not open
 ```
+
+Metric detail panels use a shared header, inset sections, timestamped history charts,
+statistic grids, and optional process lists, using adapted Atobar GPL-3.0 components.
+The original upstream source files and license are retained under `ThirdParty/Atobar`.
+Panels use Macnitor providers and the demand-driven frequency sampler described below;
+missing fields are dashes and gaps in charts. History comes
+from a bounded in-memory store (360 samples per metric in the app), with one- and
+five-minute live windows and no disk archive. CPU includes GPU; legacy GPU detail links
+resolve to CPU. CPU cluster frequency uses Atobar’s lazy IOReport sampler on a utility
+task, with no root permission and no sampling after the CPU detail closes. The Dashboard
+overview and DuoBar retain their existing appearance.
+
+The Device card opens a Device detail panel with the Mac model identifier, chip, core
+count, installed memory, macOS version, and uptime. Hardware facts are read once per
+presentation; uptime updates once a minute. Its System Information action opens the
+macOS utility. Device remains a Dashboard-only card. Its detail panel also hosts sensor
+temperatures, power readings, history with average/peak summaries and the shared live
+range selector, and read-only fans. A balanced visibility token
+enables expanded SMC sampling only while Device details is open; the overview card
+never starts this work. Closing the last Device detail releases that sampling demand.

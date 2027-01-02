@@ -1,15 +1,15 @@
 name: Build app
 
-# Builds an unsigned Debug Mectrics.app and uploads it as a downloadable artifact, so a
-# change can be tried on a real Mac before it is released. Signing is off (no Developer ID
-# on the runner); release builds are still signed and notarized locally by
+# Builds an ad hoc signed Debug Macnitor.app and uploads it as a downloadable artifact, so a
+# change can be tried on a real Mac before it is released. The runner uses a local development signature without Developer ID;
+# release builds are still signed and notarized locally by
 # scripts/release.sh, exactly as before.
 #
 # To try a build on your Mac:
 #   1. Run this workflow (or push to the branch below), then download the artifact.
 #   2. Unzip, then remove the download quarantine with:
-#        xattr -cr Mectrics.app
-#   3. Open Mectrics.app. It is an LSUIElement agent, so it appears in the menu bar.
+#        xattr -cr Macnitor.app
+#   3. Open Macnitor.app. It is an LSUIElement agent, so it appears in the menu bar.
 
 on:
   workflow_dispatch:
@@ -18,16 +18,37 @@ on:
 
 jobs:
   build:
-    name: Mectrics.app (unsigned Debug)
+    name: Macnitor.app (development Debug)
     runs-on: macos-26
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
 
-      - name: Show toolchain
-        run: xcodebuild -version
+      - name: Verify Apple Silicon host and macOS 26 toolchain
+        run: |
+          test "$(uname -m)" = arm64
+          test "$(sw_vers -productVersion | cut -d. -f1)" -ge 26
+          test "$(xcrun --sdk macosx --show-sdk-version | cut -d. -f1)" -ge 26
+          xcodebuild -version
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        env:
+          XCODEGEN_VERSION: 2.49.0
+          XCODEGEN_SHA256: ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53
+        run: |
+          archive="$RUNNER_TEMP/xcodegen.zip"
+          curl --fail --location --silent --show-error \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip" \
+            --output "$archive"
+          printf '%s  %s\n' "$XCODEGEN_SHA256" "$archive" | shasum -a 256 --check
+          # install.sh copies share/ into PREFIX, so PREFIX must already exist.
+          mkdir -p "$RUNNER_TEMP/xcodegen-dist" "$RUNNER_TEMP/xcodegen-install"
+          unzip -q "$archive" -d "$RUNNER_TEMP/xcodegen-dist"
+          PREFIX="$RUNNER_TEMP/xcodegen-install" \
+            bash "$RUNNER_TEMP/xcodegen-dist/xcodegen/install.sh"
+          echo "$RUNNER_TEMP/xcodegen-install/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/xcodegen-install/bin/xcodegen" --version
 
       - name: Generate the Xcode project
         run: xcodegen generate
@@ -35,26 +56,55 @@ jobs:
       - name: Build
         run: |
           xcodebuild build \
-            -project Mectrics.xcodeproj \
-            -scheme Mectrics \
+            -project Macnitor.xcodeproj \
+            -scheme Macnitor \
             -configuration Debug \
             -destination 'platform=macOS' \
             -derivedDataPath build/DerivedData \
+            'ARCHS=arm64 x86_64' \
+            ONLY_ACTIVE_ARCH=NO \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGN_ENTITLEMENTS="" \
             DEVELOPMENT_TEAM=""
 
+      - name: Verify universal app binary
+        run: |
+          architectures=$(lipo -archs build/DerivedData/Build/Products/Debug/Macnitor.app/Contents/MacOS/Macnitor)
+          echo "Macnitor architectures: $architectures"
+          [[ " $architectures " == *" arm64 "* && " $architectures " == *" x86_64 "* ]]
+
+      - name: Sign and verify development app
+        run: |
+          app="build/DerivedData/Build/Products/Debug/Macnitor.app"
+          test -f "$app/Contents/Frameworks/Sparkle.framework/Sparkle"
+          for architecture in arm64 x86_64; do
+            otool -arch "$architecture" -l "$app/Contents/MacOS/Macnitor" | \
+              awk '/cmd LC_RPATH/{getline; getline; print $2}' | \
+              grep -Fx '@executable_path/../Frameworks'
+          done
+          # Debug builds can contain preview and debug dylibs inside each bundle.
+          # Sign these nested code objects before signing their enclosing bundles.
+          for binary in "$app"/Contents/MacOS/*.dylib "$app"/Contents/PlugIns/*.appex/Contents/MacOS/*.dylib; do
+            [ -f "$binary" ] || continue
+            codesign --force --sign - "$binary"
+          done
+          codesign --force --sign - "$app/Contents/Helpers/macnitor"
+          codesign --force --sign - "$app/Contents/PlugIns/MacnitorWidget.appex"
+          codesign --force --sign - "$app/Contents/Frameworks/Sparkle.framework"
+          codesign --force --sign - "$app"
+          codesign --verify --deep --strict "$app"
+
       - name: Package the app
         run: |
           ditto -c -k --keepParent \
-            build/DerivedData/Build/Products/Debug/Mectrics.app \
-            Mectrics-Debug.zip
+            build/DerivedData/Build/Products/Debug/Macnitor.app \
+            Macnitor-Debug.zip
 
       - name: Upload the app
         uses: actions/upload-artifact@v4
         with:
-          name: Mectrics-Debug
-          path: Mectrics-Debug.zip
+          name: Macnitor-Debug
+          path: Macnitor-Debug.zip
           if-no-files-found: error

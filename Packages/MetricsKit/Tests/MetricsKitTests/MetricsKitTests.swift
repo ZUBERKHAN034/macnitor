@@ -275,6 +275,14 @@ final class MetricsKitTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(s.value, 0)
             XCTAssertLessThanOrEqual(s.value, 1)
             XCTAssertGreaterThan(s.detail["coreCount"] ?? 0, 0)
+            let user = s.detail["user"] ?? -1
+            let system = s.detail["system"] ?? -1
+            let idle = s.detail["idle"] ?? -1
+            XCTAssertEqual(user + system + idle, 1, accuracy: 0.000001)
+            XCTAssertEqual(user + system, s.value, accuracy: 0.000001)
+            for key in ["load1", "load5", "load15"] {
+                XCTAssertGreaterThanOrEqual(s.detail[key] ?? -1, 0)
+            }
         }
     }
 
@@ -287,6 +295,17 @@ final class MetricsKitTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(s.value, 0)
             XCTAssertLessThanOrEqual(s.value, 1)
         }
+    }
+
+    func testMemoryPagingStartsMissingThenReportsRates() {
+        let provider = MemoryProvider()
+        let first = provider.sample()
+        XCTAssertNotNil(first)
+        XCTAssertNil(first?.detail["pageInsPerSecond"])
+        XCTAssertNil(first?.detail["pageOutsPerSecond"])
+        let second = provider.sample()
+        XCTAssertGreaterThanOrEqual(second?.detail["pageInsPerSecond"] ?? -1, 0)
+        XCTAssertGreaterThanOrEqual(second?.detail["pageOutsPerSecond"] ?? -1, 0)
     }
 
     func testNetworkProviderProducesNonNegativeRates() {
@@ -305,36 +324,36 @@ final class MetricsKitTests: XCTestCase {
         let start = Date(timeIntervalSince1970: 1_000)
 
         XCTAssertNil(
-            net.makeSample(down: 5_000, up: 1_000, now: start),
+            net.makeInterfaceSample(["en0": .init(down: 5_000, up: 1_000)], now: start),
             "the reference pass must not fabricate a zero sample"
         )
 
-        let rate = net.makeSample(down: 7_000, up: 1_500, now: start.addingTimeInterval(2))
+        let rate = net.makeInterfaceSample(["en0": .init(down: 7_000, up: 1_500)], now: start.addingTimeInterval(2))
         XCTAssertEqual(rate?.detail["down"], 1_000)
         XCTAssertEqual(rate?.detail["up"], 250)
         XCTAssertEqual(rate?.value, 1_250)
 
         // An interface disappearing (or a 32-bit fallback counter wrapping) lowers the
         // total; that must read as no traffic, not as a multi-gigabyte spike.
-        let afterReset = net.makeSample(down: 10, up: 5, now: start.addingTimeInterval(4))
+        let afterReset = net.makeInterfaceSample(["en0": .init(down: 10, up: 5)], now: start.addingTimeInterval(4))
         XCTAssertEqual(afterReset?.detail["down"], 0)
         XCTAssertEqual(afterReset?.detail["up"], 0)
-        XCTAssertEqual(afterReset?.detail["downTotal"], 10)
+        XCTAssertEqual(afterReset?.detail["downTotal"], 2_000)
 
         // The next pass measures from the new baseline.
-        let resumed = net.makeSample(down: 110, up: 5, now: start.addingTimeInterval(6))
+        let resumed = net.makeInterfaceSample(["en0": .init(down: 110, up: 5)], now: start.addingTimeInterval(6))
         XCTAssertEqual(resumed?.detail["down"], 50)
     }
 
     func testNetworkTotalsUseSixtyFourBitCounters() {
-        // The routing-table read reports the machine's lifetime byte counts, which are
-        // routinely larger than the 32-bit range a long-running Mac would wrap.
         let net = NetworkProvider()
-        _ = net.sample()
-        guard let sample = net.sample() else { return XCTFail("no network sample") }
-        let total = (sample.detail["downTotal"] ?? 0) + (sample.detail["upTotal"] ?? 0)
-        XCTAssertGreaterThan(total, 0)
-        XCTAssertLessThan(total, Double(UInt64.max))
+        let start = Date(timeIntervalSince1970: 1000)
+        let baseline: UInt64 = 1 << 40
+        let delta: UInt64 = 1 << 33
+        _ = net.makeInterfaceSample(["en0": .init(down: baseline, up: 0)], now: start)
+        let sample = net.makeInterfaceSample(["en0": .init(down: baseline + delta, up: 0)], now: start.addingTimeInterval(2))
+        XCTAssertEqual(sample?.detail["down"], Double(delta) / 2)
+        XCTAssertEqual(sample?.detail["downTotal"], Double(delta))
     }
 
     func testDiskProviderReportsCapacity() {

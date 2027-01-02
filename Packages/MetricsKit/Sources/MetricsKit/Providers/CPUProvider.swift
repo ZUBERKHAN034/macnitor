@@ -26,6 +26,9 @@ public final class CPUProvider: MetricProvider, @unchecked Sendable {
 
         var perCoreUsage: [Double] = []
         perCoreUsage.reserveCapacity(cores.count)
+        var userDelta: Double = 0
+        var systemDelta: Double = 0
+        var idleDelta: Double = 0
         var totalBusyDelta: Double = 0
         var totalTickDelta: Double = 0
 
@@ -41,6 +44,9 @@ public final class CPUProvider: MetricProvider, @unchecked Sendable {
             let total = busy + idle
             let usage = total > 0 ? busy / total : 0
             perCoreUsage.append(usage)
+            userDelta += user + nice
+            systemDelta += system
+            idleDelta += idle
             totalBusyDelta += busy
             totalTickDelta += total
         }
@@ -50,6 +56,15 @@ public final class CPUProvider: MetricProvider, @unchecked Sendable {
         let aggregate = totalBusyDelta / totalTickDelta
 
         var detail: [String: Double] = ["coreCount": Double(cores.count)]
+        detail["user"] = userDelta / totalTickDelta
+        detail["system"] = systemDelta / totalTickDelta
+        detail["idle"] = idleDelta / totalTickDelta
+        var loads = [Double](repeating: 0, count: 3)
+        if getloadavg(&loads, 3) == 3 {
+            detail["load1"] = loads[0]
+            detail["load5"] = loads[1]
+            detail["load15"] = loads[2]
+        }
         for (i, usage) in perCoreUsage.enumerated() {
             detail["core\(i)"] = usage
         }
