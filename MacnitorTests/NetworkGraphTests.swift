@@ -1,3 +1,4 @@
+import AppKit
 import MetricsKit
 import XCTest
 @testable import Macnitor
@@ -52,6 +53,18 @@ final class NetworkGraphTests: XCTestCase {
             MetricStatusItem.reservedTextWidth(for: .netActivityGraph, module: .network),
             MetricStatusItem.reservedTextWidth(for: .netActivity, module: .network)
         )
+    }
+
+    func testStackedRatesUseCompactFixedWidth() {
+        let component = MenuBarComponent.netActivity
+        let font = MetricStatusItem.font(for: component)
+        let expected = 8 + ceil(("999MB" as NSString).size(withAttributes: [.font: font]).width)
+        XCTAssertEqual(MetricStatusItem.reservedTextWidth(for: component, module: .network), expected)
+        let oldWidth = ceil(("↓9999.9 MB/s" as NSString).size(withAttributes: [.font: font]).width)
+        XCTAssertLessThan(expected, oldWidth * 0.8, "Idle traffic must not reserve the old MB/s width")
+        XCTAssertEqual(MenuBarText.compactNetworkRate(9_999), "10KB")
+        XCTAssertEqual(MenuBarText.compactNetworkRate(999_500), "1.0MB")
+        XCTAssertEqual(MenuBarText.compactNetworkRate(8_000_000_000_000_000), "8.0PB")
     }
 
     /// Throughput has no ceiling to normalize against, so a quiet window must not be

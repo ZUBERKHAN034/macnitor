@@ -9,11 +9,12 @@ enum MenuBarText {
     // Atobar UnitFormatter.formatCompactScaled, adapted for optional byte readings.
     static func compactNetworkRate(_ value: Double?) -> String {
         guard let value, value.isFinite, value >= 0 else { return "–" }
-        let units = ["B", "KB", "MB", "GB"]
+        let units = ["B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"]
         var amount = value
         var index = 0
-        while amount >= 1000 && index < units.count - 1 { amount /= 1000; index += 1 }
-        return String(format: index == 0 || amount >= 10 ? "%.0f%@" : "%.1f%@", amount, units[index])
+        // Promote before rounding would produce a fourth digit (for example 1000KB).
+        while amount >= 999.5 - 1e-9 && index < units.count - 1 { amount /= 1000; index += 1 }
+        return String(format: index == 0 || amount >= 9.95 ? "%.0f%@" : "%.1f%@", amount, units[index])
     }
 
     static func showsSparkline(_ id: MetricID) -> Bool {

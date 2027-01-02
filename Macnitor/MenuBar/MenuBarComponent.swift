@@ -113,10 +113,9 @@ enum MenuBarComponent: String, CaseIterable, Identifiable {
         case .temperature:
             return "125°"
         case .netActivity, .netActivityGraph, .netDown, .netUp:
-            // `MetricFormat.bytesPerSecond` can use K, M, G, or T. M is the
-            // widest unit letter in the menu-bar font; reserving T made a real
-            // value such as "↓1014.0 KB/s" trip MetricStatusItem's width check.
-            return "↓9999.9 MB/s"
+            // Compact decimal rates reserve three digits and the widest unit.
+            // The renderer measures the triangle separately from this marker.
+            return "↓999MB"
         case .value, .valueGraph:
             switch module {
             // The charging bolt is part of the value, so it belongs in the template.

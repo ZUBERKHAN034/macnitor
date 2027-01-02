@@ -20,7 +20,7 @@ final class MenuBarTemplateTests: XCTestCase {
     ]
 
     private static let byteCounts: [Double] = [
-        0, 999, 1_000, 99_999, 999_000,
+        0, 999, 999.5, 1_000, 99_999, 999_000, 999_500,
         1_038_336,                                  // 1014.0 KB/s crash report value
         1_000_000, 120_000_000, 999_000_000,          // the wide "999MB" band
         1_000_000_000, 120_000_000_000, 999_000_000_000,
@@ -29,7 +29,12 @@ final class MenuBarTemplateTests: XCTestCase {
 
     private func width(_ text: String, _ font: NSFont) -> CGFloat {
         text.components(separatedBy: "\n")
-            .map { ceil(($0 as NSString).size(withAttributes: [.font: font]).width) }
+            .map { line in
+                let hasTriangle = line.first == "↓" || line.first == "↑"
+                let value = hasTriangle ? String(line.dropFirst()) : line
+                return (hasTriangle ? 8 : 0)
+                    + ceil((value as NSString).size(withAttributes: [.font: font]).width)
+            }
             .max() ?? 0
     }
 

@@ -41,7 +41,7 @@ final class MetricStatusItem: NSObject {
     static func font(for component: MenuBarComponent) -> NSFont {
         // The stacked network activity items use a small two-line font.
         component.drawsStackedRates
-            ? .monospacedDigitSystemFont(ofSize: 8.5, weight: .semibold)
+            ? .monospacedDigitSystemFont(ofSize: 9, weight: .medium)
             : .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
     }
 
@@ -52,8 +52,10 @@ final class MetricStatusItem: NSObject {
     ) -> CGFloat {
         let template = component.template(for: module)
         guard !template.isEmpty else { return 0 }
-        return ceil(
-            (template as NSString)
+        let hasTriangle = template.first == "↓" || template.first == "↑"
+        let valueTemplate = hasTriangle ? String(template.dropFirst()) : template
+        return (hasTriangle ? 8 : 0) + ceil(
+            (valueTemplate as NSString)
                 .size(withAttributes: [.font: font(for: component)])
                 .width
         )
@@ -366,7 +368,7 @@ final class MetricStatusItem: NSObject {
             path.line(to: CGPoint(x: center.x + 2.75, y: center.y - direction * 2.25))
             path.line(to: CGPoint(x: center.x, y: center.y + direction * 2.25))
             path.close()
-            (up ? NSColor.systemOrange : NSColor.systemIndigo).setFill()
+            NSColor.labelColor.setFill()
             path.fill()
             NSGraphicsContext.saveGraphicsState()
             let transform = AffineTransform(translationByX: 8, byY: 0)
